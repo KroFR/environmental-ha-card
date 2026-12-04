@@ -359,7 +359,7 @@ const ENVIRONMENTAL_UNIFIED_COLORS = {
 
 function envResolvedColor(status, config, hass) {
 	const severity = status?.severity || "unavailable";
-	const mode = config?.color_scheme || "unified";
+	const mode = config?.color_scheme === "native" && config?.native_colors !== true ? "unified" : config?.color_scheme || "unified";
 	if (mode === "native" && status?.sourceColor) return status.sourceColor;
 	if (mode === "custom") return config?.[`color_${severity}`] || ENVIRONMENTAL_DEFAULT_CONFIG[`color_${severity}`] || config?.color_unavailable;
 	const palette = hass?.themes?.darkMode ? ENVIRONMENTAL_UNIFIED_COLORS.dark : ENVIRONMENTAL_UNIFIED_COLORS.light;
@@ -984,6 +984,7 @@ function envVigieauCapabilities(discovery, entities) {
 const ENVIRONMENTAL_INTEGRATIONS = Object.freeze({
 	atmofrance: Object.freeze({
 		name: "Atmo France",
+		colorCapabilities: Object.freeze({ native: true }),
 		detectCapabilities: envAtmoCapabilities,
 		sources: Object.freeze({
 			pollution: Object.freeze({ adapter: AtmoAirQualityAdapter }),
@@ -992,15 +993,22 @@ const ENVIRONMENTAL_INTEGRATIONS = Object.freeze({
 	}),
 	vigieau: Object.freeze({
 		name: "Vigieau",
+		colorCapabilities: Object.freeze({ native: false }),
 		detectCapabilities: envVigieauCapabilities,
 		sources: Object.freeze({ water_restrictions: Object.freeze({ adapter: VigieauAdapter }) })
 	}),
 	kleenex_pollenradar: Object.freeze({
 		name: "Kleenex",
+		colorCapabilities: Object.freeze({ native: true }),
 		detectCapabilities: envKleenexCapabilities,
 		sources: Object.freeze({ pollen_radar: Object.freeze({ adapter: KleenexPollenAdapter }) })
 	})
 });
+
+function envNativeColorsAvailable(discovery, configEntryId) {
+	const entry = discovery?.compatibleEntries().find(item => item.entry_id === configEntryId);
+	return ENVIRONMENTAL_INTEGRATIONS[String(entry?.domain || "").toLowerCase()]?.colorCapabilities?.native === true;
+}
 
 function validateEnvironmentalModel(model) {
 	const errors = [];
@@ -1667,7 +1675,8 @@ class EnvironmentalCard extends HTMLElement {
 
 	_rebuild() {
 		if (!this._config || !this._hass || !this._discovery) return;
-		this._model = envApplyColorScheme(environmentalBuildModel(this._discovery, this._config, this._language(), this._hass), this._config, this._hass);
+		const colorConfig = { ...this._config, native_colors: envNativeColorsAvailable(this._discovery, this._config.config_entry) };
+		this._model = envApplyColorScheme(environmentalBuildModel(this._discovery, this._config, this._language(), this._hass), colorConfig, this._hass);
 		this._trackedEntityIds = this._collectTrackedEntityIds();
 		this._stateSignature = this._buildStateSignature();
 		this._localeSignature = this._buildLocaleSignature();
@@ -2537,13 +2546,14 @@ class EnvironmentalCardEditor extends HTMLElement {
 					: type === "layout"
 						? [{ value: "standard", label: this._t("common.standard") }, { value: "tile", label: this._t("common.tile") }]
 					: type === "color_scheme"
-						? [{ value: "unified", label: this._t("common.unified") }, { value: "native", label: this._t("common.native") }, { value: "custom", label: this._t("common.custom") }]
+						? [{ value: "unified", label: this._t("common.unified") }, ...(envNativeColorsAvailable(this._discovery, this._config?.config_entry) ? [{ value: "native", label: this._t("common.native") }] : []), { value: "custom", label: this._t("common.custom") }]
 					: type === "columns"
 						? [1, 2, 3].map(value => ({ value: String(value), label: String(value) }))
 						: null;
+		const selectedValue = key === "color_scheme" && this._config.color_scheme === "native" && !envNativeColorsAvailable(this._discovery, this._config?.config_entry) ? "unified" : this._config[key];
 		const current = key === "columns"
 			? String(this._config.columns && this._config.columns !== "auto" ? this._config.columns : "2")
-			: String(this._config[key] ?? ENVIRONMENTAL_DEFAULT_CONFIG[key] ?? "");
+			: String(selectedValue ?? ENVIRONMENTAL_DEFAULT_CONFIG[key] ?? "");
 		if (type === "boolean") {
 			return `<label class="switch"><span>${envEscape(label)}</span><ha-switch data-config="${envEscape(key)}" ${current === "true" ? "checked" : ""}></ha-switch></label>`;
 		}
@@ -2871,6 +2881,7 @@ class EnvironmentalCardEditor extends HTMLElement {
 			if (value === "water_restrictions" && (!config.columns || config.columns === "auto")) config.columns = "2";
 		}
 
+		if (!envNativeColorsAvailable(this._discovery, config.config_entry) && config.color_scheme === "native") delete config.color_scheme;
 		const defaultValue = ENVIRONMENTAL_DEFAULT_CONFIG[key];
 		if (value === "" || value === defaultValue) delete config[key];
 
