@@ -17,6 +17,7 @@ Environmental Card automatically discovers compatible Home Assistant integration
 - Standard and compact Tile layouts
 - Clickable Tile layout that opens the full Standard card in a popup
 - Current and D+1 forecast data when provided by the integration
+- Global alert panel with localized title, level indicator, optional integration/location subtitle, and progress bar
 - Unified, native, and custom color schemes
 - Light and dark theme support
 - Responsive desktop and mobile layouts
@@ -29,10 +30,10 @@ Environmental Card automatically discovers compatible Home Assistant integration
 
 | Integration | Data | Forecast | Details |
 |---|---|---:|---:|
-| Atmo France | Pollution | D+1 | — |
-| Atmo France | Pollen | D+1 | — |
-| Kleenex Pollen Radar | Pollen Radar | D+1 | Yes |
-| Vigieau | Water restrictions | — | Yes |
+| [Atmo France](https://github.com/sebcaps/atmofrance) | Pollution | D+1 | — |
+| [Atmo France](https://github.com/sebcaps/atmofrance) | Pollen | D+1 | — |
+| [Kleenex Pollen Radar](https://github.com/MarcoGos/kleenex_pollenradar) | Pollen (trees, grasses, weeds | D+1 | Yes |
+| [VigiEau](https://github.com/kamaradclimber/vigieau) | Water restrictions | — | Yes |
 
 Additional Home Assistant integrations can be supported on request or contributed through pull requests.
 
@@ -44,7 +45,7 @@ The Standard layout displays the complete card with its global level, data tiles
 
 | Light Theme | Dark Theme |
 |---|---|
-| aaa | aaa |
+| <img width="502" height="252" alt="image" src="https://github.com/user-attachments/assets/67f1b9ea-d9a5-42eb-89a5-6d571f4db936" /> | <img width="503" height="252" alt="image" src="https://github.com/user-attachments/assets/e92e20cd-5b4b-4bfa-a253-736b4157268e" /> |
 
 ### Tile
 
@@ -54,7 +55,7 @@ Clicking the Tile opens the complete Standard card in a responsive popup. All St
 
 | Light Theme | Dark Theme |
 |---|---|
-| aaa | aaa |
+| <img width="503" height="60" alt="image" src="https://github.com/user-attachments/assets/d3d4c264-8956-4923-8e4f-550ba9e01847" /> | <img width="508" height="62" alt="image" src="https://github.com/user-attachments/assets/ef343341-7760-4612-8994-29a35ae530c1" /> |
 
 ## 📦 Installation
 
@@ -94,35 +95,22 @@ or
 
 The visual editor is the recommended way to configure the card. Compatible integrations and data types are detected automatically.
 
-A minimal YAML configuration looks like this:
-
-```yaml
-type: custom:environmental-card
-config_entry: YOUR_CONFIG_ENTRY_ID
-source: pollution
-```
-
 ### Main options
 
 | Option | Default | Description |
 |---|---|---|
 | `layout` | `standard` | `standard` or `tile` |
-| `config_entry` | — | Home Assistant config entry selected by the editor |
-| `source` | — | Data source exposed by the selected integration |
-| `title` | automatic | Custom card title |
-| `language` | `auto` | `auto`, `fr`, or `en` |
-| `color_scheme` | `unified` | `unified`, `native`, or `custom` |
-| `show_summary` | `true` | Show the global level |
-| `show_title` | `true` | Show the card title |
-| `show_icon` | `true` | Show the header icon |
-| `show_subtitle` | `true` | Show integration/location subtitle |
+| `config_entry` | — | Home Assistant configuration entry selected by the editor |
+| `source` | — | `pollution`, `pollen`, `pollen_radar`, or `water_restrictions`, according to the integration |
+| `language` | `auto` | `auto`, `fr`, or `en`; automatic follows the Home Assistant user language |
+| `color_scheme` | `unified` | `unified`, `native` (where supported), or `custom` |
+| `show_summary` | `true` | Show the global alert panel (offered by the editor for applicable integrations) |
+| `show_summary_subtitle` | `true` | Show integration and location below the global alert heading |
 | `show_background` | `true` | Show the card background |
-| `show_section_title` | `true` | Show section titles where applicable |
-| `show_forecast` | `true` | Show D+1 data when available |
-| `show_measurements` | `true` | Show measurements/concentrations when available |
-| `show_inactive` | `true` | Show inactive restrictions when supported |
-| `show_schedule` | `true` | Show restriction schedules when supported |
-| `columns` | `auto` | Number of columns where the layout supports it |
+| `show_forecast` | `true` | Show J+1 comparisons when available |
+| `show_measurements` | `true` | Show pollen concentrations when available |
+| `show_inactive` | `true` | Include inactive VigiEau restrictions |
+| `show_schedule` | `true` | Show restriction schedules when available |
 
 The editor only displays capability-specific options when the selected integration supports them.
 
