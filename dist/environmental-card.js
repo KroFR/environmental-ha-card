@@ -12,7 +12,7 @@
 // CARD METADATA AND CUSTOM ELEMENT TAGS
 // ============================================================================
 
-const ENVIRONMENTAL_CARD_VERSION = "2026.12.1";
+const ENVIRONMENTAL_CARD_VERSION = "2026.12.2";
 const ENVIRONMENTAL_CARD_TAG = "environmental-card";
 const ENVIRONMENTAL_CARD_EDITOR_TAG = "environmental-card-editor";
 const ENVIRONMENTAL_CARD_DIALOG_TAG = "environmental-card-details-dialog";
@@ -78,10 +78,15 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			detected: "Données détectées",
 			details: "Détails",
 			close: "Fermer",
-			level: "niveau",
+			level: "Niveau",
 			atmoPollution: "Pollution",
+			globalPollution: "Qualité de l’air - Pollution",
+			globalPollen: "Qualité de l’air - Pollen",
+			globalWater: "Restrictions d’eau",
+			currentWaterRestrictions: "Restrictions d’eau en cours",
 			atmoPollen: "Pollens",
-			vigieauAlert: "Alerte Vigieau"
+			vigieauAlert: "VigiEau",
+			alertLevelOf: "Alerte niveau {level} sur {maximum}"
 		},
 		editor: {
 			source: "Source",
@@ -106,6 +111,7 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			showTitle: "Afficher le titre",
 			showIcon: "Afficher l’icône",
 			showSubtitle: "Afficher le sous-titre",
+			showSummarySubtitle: "Afficher le sous-titre de l’alerte globale",
 			showBackground: "Afficher le fond de la carte",
 			showSectionTitle: "Afficher le nom de la section",
 			columns: "Colonnes",
@@ -116,7 +122,7 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			showInactive: "Afficher les restrictions non actives",
 			showSchedule: "Afficher les horaires",
 			information: "Informations",
-			noCompatible: "Aucune intégration Atmo France, Vigieau ou Kleenex compatible détectée",
+			noCompatible: "Aucune intégration Atmo France, VigiEau ou Kleenex compatible détectée",
 			capabilities: "Capacités détectées",
 			details: "Détails",
 			forecast: "Prévisions J+1",
@@ -179,10 +185,15 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			detected: "Detected data",
 			details: "Details",
 			close: "Close",
-			level: "level",
+			level: "Level",
 			atmoPollution: "Pollution",
+			globalPollution: "Air quality - Pollution",
+			globalPollen: "Air quality - Pollen",
+			globalWater: "Water restrictions",
+			currentWaterRestrictions: "Current water restrictions",
 			atmoPollen: "Pollen",
-			vigieauAlert: "Vigieau Alert"
+			vigieauAlert: "VigiEau",
+			alertLevelOf: "Alert level {level} of {maximum}"
 		},
 		editor: {
 			source: "Source",
@@ -207,6 +218,7 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			showTitle: "Show title",
 			showIcon: "Show icon",
 			showSubtitle: "Show subtitle",
+			showSummarySubtitle: "Show global alert subtitle",
 			showBackground: "Show card background",
 			showSectionTitle: "Show section title",
 			columns: "Columns",
@@ -217,7 +229,7 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			showInactive: "Show inactive restrictions",
 			showSchedule: "Show schedules",
 			information: "Information",
-			noCompatible: "No compatible Atmo France, Vigieau or Kleenex integration detected",
+			noCompatible: "No compatible Atmo France, VigiEau or Kleenex integration detected",
 			capabilities: "Detected capabilities",
 			details: "Details",
 			forecast: "D+1 forecast",
@@ -312,7 +324,16 @@ function envCardTitle(source, language = "fr") {
 
 function envIntegrationTitle(entry) {
 	const title = String(entry?.title || entry?.domain || "").trim();
-	if (String(entry?.domain || "").toLowerCase() === "kleenex_pollenradar") return title ? `Kleenex - ${title}` : "Kleenex";
+	const domain = String(entry?.domain || "").toLowerCase();
+
+	if (domain === "vigieau") {
+		return title.replace(/^vigieau/i, "VigiEau");
+	}
+
+	if (domain === "kleenex_pollenradar") {
+		return title ? `Kleenex - ${title}` : "Kleenex";
+	}
+
 	return title;
 }
 
@@ -336,16 +357,13 @@ const ENVIRONMENTAL_DEFAULT_CONFIG = {
 	color_extreme: "#8E24AA",
 	color_unavailable: "#9E9E9E",
 	show_summary: true,
-	show_title: true,
-	show_icon: true,
-	show_subtitle: true,
+	show_summary_subtitle: true,
 	show_background: true,
 	show_section_title: true,
 	show_forecast: true,
 	show_measurements: true,
 	show_inactive: true,
-	show_schedule: true,
-	columns: "auto"
+	show_schedule: true
 };
 
 // ============================================================================
@@ -382,7 +400,12 @@ function envApplyColorScheme(model, config, hass) {
 			for (const item of section.items || []) {
 				if (item.status) item.status.color = envResolvedColor(item.status, config, hass);
 				if (item.schedule) item.schedule.color = envResolvedColor({ severity: item.active ? "very_high" : "low", sourceColor: item.schedule.color }, config, hass);
-				if (item.details) item.details.color = item.status?.color || item.details.color;
+				if (item.details) {
+					item.details.color = item.status?.color || item.details.color;
+					for (const group of item.details.groups || []) {
+						if (group.layout === "kleenex") group.color = envResolvedColor(group, config, hass);
+					}
+				}
 			}
 		}
 	}
@@ -572,7 +595,7 @@ class AtmoAdapterBase extends EnvironmentalAdapter {
 		const summary = this.atmoStatus(summaryEntry);
 		return {
 			id,
-			label: envTranslate(id === "current" ? "common.today" : "common.tomorrow"),
+			label: envTranslate(id === "current" ? "common.today" : "common.tomorrow", this.language),
 			available: summary.availability === "available",
 			summary,
 			sections: [section],
@@ -729,7 +752,17 @@ class KleenexPollenAdapter extends EnvironmentalAdapter {
 			})
 			.map(item => {
 				const status = this.status(item?.level);
-				return { type: "text", label: item?.name || envTranslate("labels.details", this.language), value: `${item?.value ?? 0} ppm · ${status.label}`, layout: "kleenex" };
+				return {
+					type: "text",
+					label: item?.name || envTranslate("labels.details", this.language),
+					value: item?.value ?? 0,
+					unit: "ppm",
+					statusLabel: status.label,
+					severity: status.severity,
+					sourceColor: status.sourceColor,
+					color: status.color,
+					layout: "kleenex"
+				};
 			});
 	}
 
@@ -924,7 +957,8 @@ class VigieauAdapter extends EnvironmentalAdapter {
 			color: summarySourceColor,
 			icon: summaryState?.attributes?.icon || levelState?.attributes?.icon || "mdi:water-alert",
 			details: currentRestrictions.length ? {
-				title: Number.isFinite(envNumber(numericState?.state)) ? `${summaryLabel} ${envTranslate("labels.level", this.language)} ${envNumber(numericState.state)}` : summaryLabel,
+				title: envTranslate("labels.currentWaterRestrictions", this.language),
+				badge: Number.isFinite(summaryValue) ? `${envTranslate("labels.level", this.language)} ${summaryValue}` : null,
 				icon: summaryState?.attributes?.icon || levelState?.attributes?.icon || "mdi:water-alert",
 				color: this.color(summaryState) || this.color(levelState),
 				groups: [{ type: "restriction_list", label: envTranslate("labels.restrictionsInProgress", this.language), value: currentRestrictions }]
@@ -992,7 +1026,7 @@ const ENVIRONMENTAL_INTEGRATIONS = Object.freeze({
 		})
 	}),
 	vigieau: Object.freeze({
-		name: "Vigieau",
+		name: "VigiEau",
 		colorCapabilities: Object.freeze({ native: false }),
 		detectCapabilities: envVigieauCapabilities,
 		sources: Object.freeze({ water_restrictions: Object.freeze({ adapter: VigieauAdapter }) })
@@ -1205,6 +1239,28 @@ class EnvironmentalCardDetailsDialog extends HTMLElement {
 			flex-direction:column
 		}
 
+		.heading-title {
+			display:flex;
+			align-items:center;
+			flex-wrap:wrap;
+			gap:6px 9px;
+			min-width:0
+		}
+
+		.heading-badge {
+			display:inline-flex;
+			align-items:center;
+			flex:none;
+			padding:2px 6px;
+			border:1px solid color-mix(in srgb,var(--detail-color) 65%,transparent);
+			border-radius:999px;
+			color:var(--detail-color);
+			background:color-mix(in srgb,var(--detail-color) 10%,transparent);
+			font-size:10px;
+			font-weight:600;
+			white-space:nowrap
+		}
+
 		.heading strong {
 			overflow:hidden;
 			color:var(--primary-text-color);
@@ -1269,6 +1325,46 @@ class EnvironmentalCardDetailsDialog extends HTMLElement {
 			border:1px solid var(--divider-color);
 			border-radius:12px;
 			background:color-mix(in srgb,var(--primary-text-color) 5%,transparent)
+		}
+
+		.group.kleenex-item {
+			grid-template-columns:34px minmax(0,1fr);
+			align-items:center;
+			gap:9px;
+			padding:9px 10px;
+			background:color-mix(in srgb,var(--primary-text-color) 3%,transparent)
+		}
+
+		.group.kleenex-item .group-icon {
+			width:34px;
+			height:34px;
+			align-self:center;
+			border-radius:50%;
+			color:var(--group-color);
+			background:color-mix(in srgb,var(--group-color) 14%,transparent)
+		}
+
+		.group.kleenex-item .copy strong {
+			color:var(--primary-text-color);
+			font-size:12px;
+			font-weight:600;
+			text-transform:none;
+			letter-spacing:normal
+		}
+
+		.group.kleenex-item .copy .kleenex-measurement {
+			display: inline;
+			color:var(--secondary-text-color);
+			font-size:9px;
+			font-weight:400
+		}
+
+		.group.kleenex-item .copy span {
+			margin-top:3px;
+			color:var(--group-color);
+			font-size:10px;
+			font-weight:400;
+			line-height:1.25
 		}
 
 		.group-icon {
@@ -1383,7 +1479,7 @@ class EnvironmentalCardDetailsDialog extends HTMLElement {
 			}
 
 			.content.kleenex-grid {
-				grid-template-columns:1fr
+				grid-template-columns:repeat(2,minmax(0,1fr))
 			}
 			.heading strong {
 				font-size:15px
@@ -1393,7 +1489,7 @@ class EnvironmentalCardDetailsDialog extends HTMLElement {
 			}
 
 		}
-		</style><div class="backdrop" role="presentation"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="environmental-dialog-title" style="--detail-color:${envEscape(details.color || "var(--primary-color)")}"><div class="header"><div class="header-icon"><ha-icon icon="${envEscape(details.icon || "mdi:water-alert")}"></ha-icon></div><div class="heading"><strong id="environmental-dialog-title">${envEscape(details.title || envTranslate("labels.details", language))}</strong><small>${envEscape(subtitle)}</small></div><button type="button" class="close" aria-label="${envEscape(closeLabel)}" title="${envEscape(closeLabel)}"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="content${kleenexDetails ? " kleenex-grid" : ""}">${(details.groups || []).map(group => { if (group.type === "restriction_list") return `<div class="restriction-list">${(group.value || []).map(item => `<div class="restriction-row" style="--restriction-color:${envEscape(item?.color || "var(--detail-color,var(--primary-color))")}"><ha-icon icon="mdi:water-alert"></ha-icon><div class="restriction-content"><span class="restriction-title">${envEscape(item?.title)}</span>${formatRestrictionHours(item) ? `<span class="restriction-hours">${envEscape(formatRestrictionHours(item))}</span>` : ""}</div></div>`).join("")}</div>`; const icon = group.type === "boolean" ? (group.value ? "mdi:alert" : "mdi:check-circle") : group.type === "status" ? "mdi:cancel" : group.type === "date" ? "mdi:clock-outline" : "mdi:water"; const value = group.type === "boolean" ? formatBoolean(group.value) : group.type === "date" ? formatDate(group.value) : group.value; return `<div class="group"><div class="group-icon"><ha-icon icon="${envEscape(icon)}"></ha-icon></div><div class="copy"><strong>${envEscape(group.label)}</strong><span>${envEscape(value)}</span></div></div>`; }).join("")}</div></div></div>`;
+		</style><div class="backdrop" role="presentation"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="environmental-dialog-title" style="--detail-color:${envEscape(details.color || "var(--primary-color)")}"><div class="header"><div class="header-icon"><ha-icon icon="${envEscape(details.icon || "mdi:water-alert")}"></ha-icon></div><div class="heading"><div class="heading-title"><strong id="environmental-dialog-title">${envEscape(details.title || envTranslate("labels.details", language))}</strong>${details.badge ? `<span class="heading-badge">${envEscape(details.badge)}</span>` : ""}</div><small>${envEscape(subtitle)}</small></div><button type="button" class="close" aria-label="${envEscape(closeLabel)}" title="${envEscape(closeLabel)}"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="content${kleenexDetails ? " kleenex-grid" : ""}">${(details.groups || []).map(group => { if (group.type === "restriction_list") return `<div class="restriction-list">${(group.value || []).map(item => `<div class="restriction-row" style="--restriction-color:${envEscape(item?.color || "var(--detail-color,var(--primary-color))")}"><ha-icon icon="mdi:water-alert"></ha-icon><div class="restriction-content"><span class="restriction-title">${envEscape(item?.title)}</span>${formatRestrictionHours(item) ? `<span class="restriction-hours">${envEscape(formatRestrictionHours(item))}</span>` : ""}</div></div>`).join("")}</div>`; const icon = group.type === "boolean" ? (group.value ? "mdi:alert" : "mdi:check-circle") : group.type === "status" ? "mdi:cancel" : group.type === "date" ? "mdi:clock-outline" : "mdi:water"; const value = group.type === "boolean" ? formatBoolean(group.value) : group.type === "date" ? formatDate(group.value) : group.value; const displayValue = group.layout === "kleenex" ? `${envEscape(group.statusLabel)} <span class="kleenex-measurement">(${envEscape(`${group.value} ${group.unit || "ppm"}`)})</span>` : envEscape(value); return `<div class="group${group.layout === "kleenex" ? " kleenex-item" : ""}"${group.layout === "kleenex" ? ` style="--group-color:${envEscape(group.color || "var(--detail-color,var(--primary-color))")}"` : ""}><div class="group-icon"><ha-icon icon="${envEscape(group.layout === "kleenex" ? "mdi:flower-pollen" : icon)}"></ha-icon></div><div class="copy"><strong>${envEscape(group.label)}</strong><span>${displayValue}</span></div></div>`; }).join("")}</div></div></div>`;
 
 		const backdrop = this.shadowRoot.querySelector(".backdrop");
 		backdrop?.addEventListener("click", event => {
@@ -1453,9 +1549,6 @@ class EnvironmentalCardStandardDialog extends HTMLElement {
 			overscroll-behavior:contain
 		}
 
-		.card-host.reserve-header environmental-card::part(card-shell) {
-			padding-top:62px
-		}
 
 		.close {
 			position:absolute;
@@ -1502,8 +1595,7 @@ class EnvironmentalCardStandardDialog extends HTMLElement {
 		}
 		</style><div class="backdrop"><div class="dialog" role="dialog" aria-modal="true"><button type="button" class="close" aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button><div class="card-host"></div></div></div>`;
 		const card = document.createElement(ENVIRONMENTAL_CARD_TAG);
-		const preserveEmptyHeader = config.show_icon === false && config.show_title === false && config.show_subtitle === false;
-		card.setConfig({ ...config, layout: "standard", preserve_empty_header: preserveEmptyHeader });
+		card.setConfig({ ...config, layout: "standard", preserve_empty_header: true });
 		card.hass = hass;
 		this.shadowRoot.querySelector(".card-host")?.appendChild(card);
 		const backdrop = this.shadowRoot.querySelector(".backdrop");
@@ -1719,6 +1811,43 @@ class EnvironmentalCard extends HTMLElement {
 		return 6;
 	}
 
+	_alertLevelTooltip(value, maximum) {
+		return this._t("labels.alertLevelOf")
+			.replace("{level}", String(value))
+			.replace("{maximum}", String(maximum));
+	}
+
+	_summaryIcon(summary) {
+		const type = this._model?.source?.type;
+		if (type === "pollution") return "mdi:grain";
+		if (type === "pollen" || type === "pollen_radar") return "mdi:flower-pollen";
+		return summary?.icon || "mdi:gauge";
+	}
+
+	_sourceSubtitle() {
+		const source = this._model?.source;
+		if (!source) return "";
+
+		const sourceName = source.integration === "vigieau"
+			? String(source.name || "").trim().replace(/^vigieau/i, "VigiEau")
+			: String(source.name || "").trim();
+		const city = String(source.location || "").trim();
+		const integrationName = city && envNormalize(sourceName).endsWith(envNormalize(city))
+			? sourceName.slice(0, sourceName.length - city.length).replace(/[\s.·–—-]+$/, "").trim()
+			: sourceName;
+		return [integrationName || sourceName, city].filter(Boolean).join(" · ");
+	}
+
+	_summarySubtitle() {
+		return this._config.show_summary_subtitle === false ? "" : this._sourceSubtitle();
+	}
+
+	_summaryHeading() {
+		const type = this._model?.source?.type;
+		return this._t(type === "pollution" ? "labels.globalPollution"
+			: type === "water_restrictions" ? "labels.globalWater" : "labels.globalPollen");
+	}
+
 	_renderAtmoSummary(periods) {
 		const today = periods[0]?.summary;
 		if (!today) return "";
@@ -1728,10 +1857,9 @@ class EnvironmentalCard extends HTMLElement {
 		const numeric = summary => Number.isFinite(summary?.value) && summary.value >= 1 && summary.value <= maximum;
 		const percent = summary => `${Math.max(0, Math.min(100, summary.value / maximum * 100))}%`;
 		const color = today.color || "var(--primary-color)";
-		const indexName = this._model.source.type === "pollen_radar" ? envSourceTitle("pollen_radar", this._language()) : this._t(this._model.source.type === "pollen" ? "labels.atmoPollen" : "labels.atmoPollution");
-		const heading = numeric(today)
-			? `${indexName} ${this._t("labels.level")} ${today.value}`
-			: indexName;
+		const heading = this._summaryHeading();
+		const subtitle = this._summarySubtitle();
+		const alertTooltip = numeric(today) ? this._alertLevelTooltip(today.value, maximum) : "";
 		const showForecast = numeric(today) && numeric(tomorrow) && today.value !== tomorrow.value;
 		const forecastColor = tomorrow?.color || "var(--secondary-text-color)";
 		const forecastTooltip = showForecast
@@ -1741,10 +1869,10 @@ class EnvironmentalCard extends HTMLElement {
 			? `<span class="forecast-arrow" style="left:clamp(5px,${percent(tomorrow)},calc(100% - 5px));--forecast-color:${envEscape(forecastColor)}" title="${envEscape(forecastTooltip)}" role="img" aria-label="${envEscape(forecastTooltip)}"></span>`
 			: "";
 		const track = numeric(today)
-			? `<div class="atmo-progress-wrap"><div class="summary-progress atmo-progress" role="progressbar" aria-label="${envEscape(this._t("common.today"))}: ${envEscape(today.label)}" aria-valuemin="1" aria-valuemax="${maximum}" aria-valuenow="${today.value}"><i style="width:${percent(today)}"></i></div>${arrow}</div>`
+			? `<div class="atmo-progress-wrap"><div class="summary-progress atmo-progress" title="${envEscape(alertTooltip)}" role="progressbar" aria-label="${envEscape(this._t("common.today"))}: ${envEscape(today.label)}" aria-valuemin="1" aria-valuemax="${maximum}" aria-valuenow="${today.value}"><i style="width:${percent(today)}"></i></div>${arrow}</div>`
 			: "";
 
-		return `<div class="summary-row"><div class="summary-panel atmo-summary" style="--status-color:${envEscape(color)}"><div class="summary-heading"><span class="summary-icon"><ha-icon icon="${envEscape(today.icon || "mdi:gauge")}"></ha-icon></span><strong>${envEscape(heading)}</strong><span class="summary-badge">${envEscape(today.label)}</span></div>${track}</div></div>`;
+		return `<div class="summary-row"><div class="summary-panel atmo-summary" style="--status-color:${envEscape(color)}"><div class="summary-heading"><span class="summary-icon"><ha-icon icon="${envEscape(this._summaryIcon(today))}"></ha-icon></span><span class="summary-copy"><strong>${envEscape(heading)}</strong>${subtitle ? `<small>${envEscape(subtitle)}</small>` : ""}</span><span class="summary-badge" title="${envEscape(alertTooltip)}">${envEscape(today.label)}</span></div>${track}</div></div>`;
 	}
 
 	_renderSummary(periods) {
@@ -1759,10 +1887,12 @@ class EnvironmentalCard extends HTMLElement {
 			const specialAtmo = this._model.source.type !== "water_restrictions" && value === null;
 			const progress = value === null ? 0 : Math.max(0, Math.min(100, value / maximum * 100));
 			const level = value === null ? summary.label : `${summary.label} ${this._t("labels.level")} ${value}`;
-			const vigieauTitle = this._t("labels.vigieauAlert");
+			const vigieauTitle = this._summaryHeading();
+			const subtitle = this._summarySubtitle();
 			const vigieauBadge = value === null ? summary.label : `${this._t("labels.level")} ${value}`;
+			const alertTooltip = value === null ? "" : this._alertLevelTooltip(value, maximum);
 			const details = summary.details ? ` data-summary-period="${envEscape(period.id)}"` : "";
-			return `<div class="summary-panel${summary.details ? " clickable" : ""}" style="--status-color:${envEscape(color)};--summary-progress:${progress}%"${details}><div class="summary-heading"><span class="summary-icon"><ha-icon icon="${envEscape(summary.icon || "mdi:gauge")}"></ha-icon></span><strong>${envEscape(vigieauTitle)}</strong><span class="summary-badge">${envEscape(vigieauBadge)}</span></div>${specialAtmo ? "" : `<div class="summary-progress" role="progressbar" aria-label="${envEscape(level)}" aria-valuemin="0" aria-valuemax="${maximum}" aria-valuenow="${value ?? 0}"><i></i></div>`}</div>`;
+			return `<div class="summary-panel atmo-summary${summary.details ? " clickable" : ""}" style="--status-color:${envEscape(color)};--summary-progress:${progress}%"${details}><div class="summary-heading"><span class="summary-icon"><ha-icon icon="${envEscape(this._summaryIcon(summary))}"></ha-icon></span><span class="summary-copy"><strong>${envEscape(vigieauTitle)}</strong>${subtitle ? `<small>${envEscape(subtitle)}</small>` : ""}</span><span class="summary-badge" title="${envEscape(alertTooltip)}">${envEscape(vigieauBadge)}</span></div>${specialAtmo ? "" : `<div class="atmo-progress-wrap"><div class="summary-progress atmo-progress" title="${envEscape(alertTooltip)}" role="progressbar" aria-label="${envEscape(level)}" aria-valuemin="0" aria-valuemax="${maximum}" aria-valuenow="${value ?? 0}"><i></i></div></div>`}</div>`;
 		}).join("")}</div>`;
 	}
 
@@ -1785,21 +1915,29 @@ class EnvironmentalCard extends HTMLElement {
 		const primary = periods[0];
 		if (!primary) return "";
 		return primary.sections.map(section => {
-			const configuredColumns = this._config.columns;
-			const columns = this._model.source.type === "water_restrictions" && (!configuredColumns || configuredColumns === "auto") ? "2" : configuredColumns === "auto" ? "auto" : String(Math.max(1, Math.min(3, Number(configuredColumns) || 1)));
-			const layoutClass = this._model.source.type === "water_restrictions" && columns === "3" ? " vigieau-three-columns" : "";
 			if (periods.length === 1) {
-				return `<section><div class="items${layoutClass}" style="--columns:${columns}">${section.items.map(item => this._renderItem(item, primary)).join("")}</div></section>`;
+				const integration = this._model.source.integration;
+				const gridClass = integration === "vigieau" ? "items-vigieau" : "items-atmo-kleenex";
+				return `<section><div class="items ${gridClass}">${section.items.map(item => this._renderItem(item, primary)).join("")}</div></section>`;
 			}
-			const byPeriod = periods.map(period => ({ period, section: period.sections.find(item => item.id === section.id) }));
-			return `<section>${this._model.source.type !== "water_restrictions" || this._config.show_section_title === false ? "" : `<h3><ha-icon icon="${envEscape(section.icon)}"></ha-icon>${envEscape(section.title)}</h3>`}<div class="comparison">${section.items.map(currentItem => { const matches = byPeriod.map(({ period, section: periodSection }) => ({ period, item: periodSection?.items.find(item => item.id === currentItem.id) })).filter(match => match.item); return `<div class="comparison-row"><div class="comparison-title"><ha-icon icon="${envEscape(currentItem.icon)}"></ha-icon><strong>${envEscape(currentItem.title)}</strong></div>${matches.map(({ period, item }) => { const measure = ["pollen", "pollen_radar"].includes(this._model.source.type) && this._config.show_measurements !== false ? this._formatMeasurement(item.measurement) : ""; const status = envEscape(item.status?.label || this._t(`common.${item.availability}`)); const statusLine = measure ? `${status} <span class="measurement-inline">(${envEscape(measure)})</span>` : status; return `<button type="button" class="period-value ${item.details ? "clickable" : ""}" style="--item-color:${envEscape(item.status?.color || "var(--primary-color)")}"${item.details ? ` data-details-period="${envEscape(period.id)}" data-details-item="${envEscape(item.id)}"` : ""}><small>${envEscape(period.label)}</small><strong>${statusLine}</strong></button>`; }).join("")}</div>`; }).join("")}</div></section>`;
+			const forecast = periods.find(period => period.id === "forecast1d");
+			const forecastSection = forecast?.sections.find(candidate => candidate.id === section.id);
+			const currentItems = section.items;
+			const forecastItems = forecastSection?.items || [];
+			const ids = [...new Set([...currentItems.map(item => item.id), ...forecastItems.map(item => item.id)])];
+			const rows = ids.map(id => {
+				const currentItem = currentItems.find(item => item.id === id);
+				const forecastItem = forecastItems.find(item => item.id === id);
+				return `<div class="forecast-pair">${currentItem ? this._renderItem(currentItem, primary) : `<div class="forecast-missing">${envEscape(this._t("common.notAvailable"))}</div>`}${forecastItem ? this._renderItem(forecastItem, forecast) : `<div class="forecast-missing">${envEscape(this._t("common.notAvailable"))}</div>`}</div>`;
+			}).join("");
+			return `<section><div class="forecast-comparison"><div class="forecast-headings"><span>${envEscape(this._t("common.today"))}</span><span>${envEscape(this._t("common.tomorrow"))}</span></div>${rows}</div></section>`;
 		}).join("");
 	}
 
 	_showSummaryDetails(periodId) {
 		const details = this._model?.periods?.[periodId]?.summary?.details;
 		if (!details) return;
-		this._openDetailsDialog(details, { periodId });
+		this._openDetailsDialog({ ...details, subtitle: this._sourceSubtitle() }, { periodId });
 	}
 
 	_refreshDetailsDialog() {
@@ -1811,7 +1949,8 @@ class EnvironmentalCard extends HTMLElement {
 			? period?.sections?.flatMap(section => section.items).find(item => item.id === target.itemId)?.details
 			: period?.summary?.details;
 		if (!details) return;
-		dialog._params = { details, hass: this._hass, language: this._language() };
+		const displayDetails = target?.itemId ? details : { ...details, subtitle: this._sourceSubtitle() };
+		dialog._params = { details: displayDetails, hass: this._hass, language: this._language() };
 		dialog._render();
 	}
 
@@ -1839,7 +1978,8 @@ class EnvironmentalCard extends HTMLElement {
 	}
 
 	_tileTitle() {
-		if (this._model?.source?.type === "water_restrictions") return "Vigieau";
+		if (this._model?.source?.type === "pollen_radar") return "Pollen";
+		if (this._model?.source?.type === "water_restrictions") return "VigiEau";
 		return envSourceTitle(this._model?.source?.type, this._language());
 	}
 
@@ -1856,10 +1996,11 @@ class EnvironmentalCard extends HTMLElement {
 		const summary = this._model?.periods?.current?.summary;
 		if (!summary) return "";
 		const color = summary.color || "var(--primary-color)";
+		const tileIcon = this._summaryIcon(summary);
 		const tileStatus = this._model.source.type === "water_restrictions" && Number.isFinite(summary.value)
-			? `${summary.label} ${this._t("labels.level")} ${summary.value}`
+			? `${this._t("labels.level")} ${summary.value}`
 			: summary.label;
-		return `<ha-card class="tile-card" style="--tile-color:${envEscape(color)}"><button type="button" class="tile-button" aria-label="${envEscape(this._tileTitle())}: ${envEscape(tileStatus)}"><span class="tile-icon"><ha-icon icon="${envEscape(summary.icon || "mdi:gauge")}"></ha-icon></span><span class="tile-copy"><strong>${envEscape(this._tileTitle())}</strong><small>${envEscape(tileStatus)}</small></span></button></ha-card>`;
+		return `<ha-card class="tile-card" style="--tile-color:${envEscape(color)}"><button type="button" class="tile-button" aria-label="${envEscape(this._tileTitle())}: ${envEscape(tileStatus)}"><span class="tile-icon"><ha-icon icon="${envEscape(tileIcon)}"></ha-icon></span><span class="tile-copy"><strong>${envEscape(this._tileTitle())}</strong><small>${envEscape(tileStatus)}</small></span></button></ha-card>`;
 	}
 
 	_render() {
@@ -1873,30 +2014,11 @@ class EnvironmentalCard extends HTMLElement {
 			return;
 		}
 		const periods = this._periods();
-		const title = this._config.title || envCardTitle(this._model.source.type, this._language());
-		const sourceName = String(this._model.source.name || "").trim();
-		const sourceCity = String(this._model.source.location || "").trim();
-		const normalizedName = envNormalize(sourceName);
-		const normalizedCity = envNormalize(sourceCity);
-		const integrationName = sourceCity && normalizedName.endsWith(normalizedCity)
-			? sourceName.slice(0, sourceName.length - sourceCity.length).replace(/[\s.·–—-]+$/, "").trim()
-			: sourceName;
-		const subtitle = [integrationName || sourceName, sourceCity].filter(Boolean).join(" · ");
 		const summary = periods[0]?.summary;
-		const heroIcon = summary?.icon || (["pollen", "pollen_radar"].includes(this._model.source.type) ? "mdi:flower-pollen" : "mdi:gauge");
 		const heroColor = summary?.color || "var(--primary-color)";
-		const showIcon = this._config.show_icon !== false;
-		const showTitle = this._config.show_title !== false;
-		const showSubtitle = this._config.show_subtitle !== false && Boolean(subtitle);
-		const hasHeaderContent = showIcon || showTitle || showSubtitle;
-		const preserveEmptyHeader = this._config.preserve_empty_header === true && !hasHeaderContent;
-		const hasHeader = hasHeaderContent || preserveEmptyHeader;
-		const header = hasHeader ? `
-			<header class="${showIcon ? "" : "without-icon"} ${this._config.show_summary === false ? "without-summary" : ""} ${preserveEmptyHeader ? "empty-header" : ""}">
-				${showIcon ? `<div class="hero-icon"><ha-icon icon="${envEscape(heroIcon)}"></ha-icon></div>` : ""}
-				${showTitle || showSubtitle ? `<div class="header-copy">${showTitle ? `<h2>${envEscape(title)}</h2>` : ""}${showSubtitle ? `<span>${envEscape(subtitle)}</span>` : ""}</div>` : ""}
-			</header>` : "";
-		this.shadowRoot.innerHTML = `<style>${this._styles()}</style><ha-card class="${this._config.show_background === false ? "no-background" : ""}"><div class="shell ${hasHeader ? "has-header" : ""} ${this._config.show_background === false ? "no-background" : ""}" style="--hero-color:${envEscape(heroColor)}">${header}${this._renderSummary(periods)}${this._renderSections(periods)}</div></ha-card>`;
+		const reservePopupHeader = this._config.preserve_empty_header === true;
+		const header = reservePopupHeader ? `<header class="reserved-header" aria-hidden="true"></header>` : "";
+		this.shadowRoot.innerHTML = `<style>${this._styles()}</style><ha-card class="${this._config.show_background === false ? "no-background" : ""}"><div class="shell ${reservePopupHeader ? "has-header" : ""} ${this._config.show_background === false ? "no-background" : ""}" style="--hero-color:${envEscape(heroColor)}">${header}${this._renderSummary(periods)}${this._renderSections(periods)}</div></ha-card>`;
 		this._bindEvents();
 	}
 
@@ -2008,8 +2130,10 @@ class EnvironmentalCard extends HTMLElement {
 			margin-bottom:12px
 		}
 
-		header.empty-header {
-			min-height:40px
+		header.reserved-header {
+			box-sizing:border-box;
+			min-height:44px;
+			padding-right:48px
 		}
 
 		.hero-icon {
@@ -2106,6 +2230,22 @@ class EnvironmentalCard extends HTMLElement {
 			--mdc-icon-size:20px
 		}
 
+		.summary-copy {
+			display:block;
+			min-width:0
+		}
+
+		.summary-copy small {
+			display:block;
+			overflow:hidden;
+			margin-top:2px;
+			color:var(--secondary-text-color);
+			font-size:11px;
+			font-weight:400;
+			text-overflow:ellipsis;
+			white-space:nowrap
+		}
+
 		.summary-heading strong {
 			overflow:hidden;
 			color:var(--primary-text-color);
@@ -2169,7 +2309,7 @@ class EnvironmentalCard extends HTMLElement {
 
 		section {
 			margin:0;
-			padding:0
+			padding:0;
 		}
 
 		section+section {
@@ -2193,37 +2333,25 @@ class EnvironmentalCard extends HTMLElement {
 
 		.items {
 			display:grid;
-			grid-template-columns:var(--grid-columns,repeat(auto-fit,minmax(180px,1fr)));
 			gap:7px
 		}
 
-		.items[style*="--columns:1"] {
-			--grid-columns:1fr
+		.items-atmo-kleenex {
+			grid-template-columns:repeat(3,minmax(0,1fr))
 		}
 
-		.items[style*="--columns:2"] {
-			--grid-columns:repeat(2,minmax(0,1fr))
+		.items-vigieau {
+			grid-template-columns:repeat(2,minmax(0,1fr))
 		}
 
-		.items[style*="--columns:3"] {
-			--grid-columns:repeat(3,minmax(0,1fr))
-		}
+		@media(max-width:600px) {
+			.items-atmo-kleenex {
+				grid-template-columns:repeat(2,minmax(0,1fr))
+			}
 
-		.items.vigieau-three-columns .item {
-			grid-template-columns:1fr;
-			align-content:start;
-			align-items:start;
-			gap:7px;
-			text-align:center
-		}
-
-		.items.vigieau-three-columns .item-icon {
-			justify-self:center
-		}
-
-		.items.vigieau-three-columns .item-copy {
-			width:100%;
-			text-align:center
+			.items-vigieau {
+				grid-template-columns:minmax(0,1fr)
+			}
 		}
 
 		.item {
@@ -2313,6 +2441,56 @@ class EnvironmentalCard extends HTMLElement {
 		}
 
 
+		.forecast-comparison {
+			display:grid;
+			gap:7px;
+			min-width:0
+		}
+
+		.forecast-headings,.forecast-pair {
+			display:grid;
+			grid-template-columns:repeat(2,minmax(0,1fr));
+			gap:7px;
+			min-width:0
+		}
+
+		.forecast-headings span {
+			display:flex;
+			align-items:center;
+			justify-content:center;
+			box-sizing:border-box;
+			min-height:32px;
+			padding:6px 10px;
+			border-radius:8px;
+			background:color-mix(in srgb,var(--primary-text-color) 6%,transparent);
+			color:var(--secondary-text-color);
+			font-size:12px;
+			font-weight:600;
+			text-align:center
+		}
+
+		.forecast-pair {
+			align-items:stretch
+		}
+
+		.forecast-pair .item {
+			box-sizing:border-box;
+			width:100%;
+			height:100%
+		}
+
+		.forecast-missing {
+			display:grid;
+			align-items:center;
+			min-height:54px;
+			padding:9px 10px;
+			border:1px solid var(--divider-color);
+			border-radius:12px;
+			color:var(--secondary-text-color);
+			font-size:11px
+		}
+
+
 		.comparison {
 			display:grid;
 			gap:6px
@@ -2321,7 +2499,7 @@ class EnvironmentalCard extends HTMLElement {
 		.comparison-row {
 			display:grid;
 			grid-template-columns:minmax(120px,1.2fr) repeat(2,minmax(105px,1fr));
-			gap:6px;
+			gap:7px;
 			align-items:stretch
 		}
 
@@ -2330,13 +2508,23 @@ class EnvironmentalCard extends HTMLElement {
 			align-items:center;
 			gap:8px;
 			min-width:0;
-			padding:8px 9px;
-			border-radius:10px;
+			min-height:54px;
+			box-sizing:border-box;
+			padding:9px 10px;
+			border:1px solid color-mix(in srgb,var(--divider-color) 72%,transparent);
+			border-radius:12px;
 			background:color-mix(in srgb,var(--primary-text-color) 3%,transparent)
 		}
 
 		.comparison-title ha-icon {
-			color:var(--primary-color);
+			box-sizing:border-box;
+			width:34px;
+			height:34px;
+			flex:none;
+			padding:7px;
+			border-radius:50%;
+			background:color-mix(in srgb,var(--current-alert-color) 14%,transparent);
+			color:var(--current-alert-color);
 			--mdc-icon-size:20px
 		}
 
@@ -2352,9 +2540,11 @@ class EnvironmentalCard extends HTMLElement {
 			display:grid;
 			align-content:center;
 			min-width:0;
-			padding:7px 8px;
-			border:0;
-			border-radius:10px;
+			min-height:54px;
+			box-sizing:border-box;
+			padding:9px 10px;
+			border:1px solid color-mix(in srgb,var(--divider-color) 72%,transparent);
+			border-radius:12px;
 			color:var(--primary-text-color);
 			background:color-mix(in srgb,var(--item-color) 7%,transparent);
 			font:inherit;
@@ -2385,14 +2575,16 @@ class EnvironmentalCard extends HTMLElement {
 		}
 
 		@media(max-width:430px) {
+			.forecast-headings,.forecast-pair { gap:5px }
+			.forecast-headings span { padding:0 6px;font-size:11px }
+		}
+
+		@media(max-width:430px) {
 			.shell {
 				padding:12px
 			}
 			.summary-row {
 				margin-bottom:10px
-			}
-			.items {
-				grid-template-columns:1fr
 			}
 			.comparison-row {
 				grid-template-columns:minmax(95px,1fr) repeat(2,minmax(82px,.8fr));
@@ -2513,7 +2705,6 @@ class EnvironmentalCardEditor extends HTMLElement {
 			const sources = this._discovery.sourceOptions(config.config_entry);
 			if (sources[0]) {
 				config.source = sources[0];
-				if (config.source === "water_restrictions" && (!config.columns || config.columns === "auto")) config.columns = "2";
 				changed = true;
 			}
 		}
@@ -2547,8 +2738,6 @@ class EnvironmentalCardEditor extends HTMLElement {
 						? [{ value: "standard", label: this._t("common.standard") }, { value: "tile", label: this._t("common.tile") }]
 					: type === "color_scheme"
 						? [{ value: "unified", label: this._t("common.unified") }, ...(envNativeColorsAvailable(this._discovery, this._config?.config_entry) ? [{ value: "native", label: this._t("common.native") }] : []), { value: "custom", label: this._t("common.custom") }]
-					: type === "columns"
-						? [1, 2, 3].map(value => ({ value: String(value), label: String(value) }))
 						: null;
 		const selectedValue = key === "color_scheme" && this._config.color_scheme === "native" && !envNativeColorsAvailable(this._discovery, this._config?.config_entry) ? "unified" : this._config[key];
 		const current = key === "columns"
@@ -2581,12 +2770,12 @@ class EnvironmentalCardEditor extends HTMLElement {
 		const capabilities = this._config.config_entry ? this._discovery?.capabilities(this._config.config_entry) || {} : {};
 		const sourceSection = entries.length ? `${this._selector("config_entry", this._t("editor.integration"), "integration")}${this._selector("source", this._t("editor.dataType"), "source")}` : `<p>${envEscape(this._t("editor.noCompatible"))}</p>`;
 		const forecastDisplayed = capabilities.forecast1d && this._config.show_forecast !== false;
-		const general = `${this._selector("layout", this._t("editor.layout"), "layout")}${this._selector("title", this._t("editor.title"), "text")}<div class="general-field-row${forecastDisplayed ? " single-field" : ""}">${this._selector("language", this._t("editor.language"), "language")}${forecastDisplayed ? "" : this._selector("columns", this._t("editor.columns"), "columns")}</div>`;
+		const general = `${this._selector("layout", this._t("editor.layout"), "layout")}<div class="general-field-row${forecastDisplayed ? " single-field" : ""}">${this._selector("language", this._t("editor.language"), "language")}</div>`;
 		const customColors = this._config.color_scheme === "custom" ? `<div class="custom-colors">${[
 			["color_low", "colorLow"], ["color_mild", "colorMild"], ["color_moderate", "colorModerate"], ["color_high", "colorHigh"],
 			["color_very_high", "colorVeryHigh"], ["color_extreme", "colorExtreme"], ["color_unavailable", "colorUnavailable"]
 		].map(([key, label]) => this._selector(key, this._t(`editor.${label}`), "color")).join("")}</div>` : "";
-		const appearance = `${this._selector("color_scheme", this._t("editor.colorScheme"), "color_scheme")}${customColors}<div class="appearance-grid">${this._switch("show_title", this._t("editor.showTitle"))}${this._switch("show_subtitle", this._t("editor.showSubtitle"))}${this._switch("show_icon", this._t("editor.showIcon"))}${this._switch("show_background", this._t("editor.showBackground"))}</div>`;
+		const appearance = `${this._selector("color_scheme", this._t("editor.colorScheme"), "color_scheme")}${customColors}<div class="appearance-grid">${this._switch("show_summary_subtitle", this._t("editor.showSummarySubtitle"))}${this._switch("show_background", this._t("editor.showBackground"))}</div>`;
 		let restrictions = "";
 		if (capabilities.current && (capabilities.schedules || capabilities.inactiveItems)) restrictions += this._switch("show_summary", this._t("editor.showSummary"));
 		if (capabilities.inactiveItems) restrictions += this._switch("show_inactive", this._t("editor.showInactive"));
@@ -2868,24 +3057,21 @@ class EnvironmentalCardEditor extends HTMLElement {
 	}
 
 	_applyChange(key, value) {
-		if (key === "columns") value = String(value);
 		const config = { ...this._config, [key]: value };
 
 		if (key === "config_entry") {
 			this._receivedConfiguredSelection = true;
 			const sources = value ? this._discovery.sourceOptions(value) : [];
 			config.source = sources[0] || "";
-			if (config.source === "water_restrictions" && (!config.columns || config.columns === "auto")) config.columns = "2";
 		} else if (key === "source") {
 			this._receivedConfiguredSelection = true;
-			if (value === "water_restrictions" && (!config.columns || config.columns === "auto")) config.columns = "2";
 		}
 
 		if (!envNativeColorsAvailable(this._discovery, config.config_entry) && config.color_scheme === "native") delete config.color_scheme;
 		const defaultValue = ENVIRONMENTAL_DEFAULT_CONFIG[key];
 		if (value === "" || value === defaultValue) delete config[key];
 
-		const requiresRender = ["config_entry", "source", "language", "show_summary", "show_title", "show_icon", "show_subtitle", "show_background", "show_inactive", "show_schedule", "show_forecast", "layout", "color_scheme", "color_low", "color_mild", "color_moderate", "color_high", "color_very_high", "color_extreme", "color_unavailable", "columns"].includes(key);
+		const requiresRender = ["config_entry", "source", "language", "show_summary", "show_summary_subtitle", "show_background", "show_inactive", "show_schedule", "show_forecast", "layout", "color_scheme", "color_low", "color_mild", "color_moderate", "color_high", "color_very_high", "color_extreme", "color_unavailable"].includes(key);
 		this._emit(config, requiresRender);
 	}
 
@@ -2919,7 +3105,7 @@ window.customCards = window.customCards || [];
 window.customCards.push({
 	type: ENVIRONMENTAL_CARD_TAG,
 	name: "Environmental Card",
-	description: "Unified Home Assistant card for Atmo France, Kleenex Pollen Radar and Vigieau water restrictions.",
+	description: "Unified Home Assistant card for Atmo France, Kleenex Pollen Radar and VigiEau water restrictions.",
 	preview: true,
 	documentationURL: "https://github.com/KroFR/environmental-ha-card",
 });
