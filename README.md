@@ -220,17 +220,9 @@ New integrations should use the normalized severity scale rather than introducin
 Verify that:
 
 - the integration is installed and configured in Home Assistant;
-- the integration is supported by Environmental Card;
+- [the integration is supported](https://github.com/KroFR/environmental-ha-card#-supported-integrations-and-data-sources) by Environmental Card;
 - the integration has created its expected entities;
 - the current Home Assistant user can access those entities and registries.
-
-### The card still shows an older version
-
-Home Assistant and browsers can cache frontend resources. After updating `environmental-card.js`:
-
-1. reload the Home Assistant frontend;
-2. clear the browser cache if necessary;
-3. verify that the Lovelace resource points to the updated file.
 
 ### Renamed entities
 
@@ -238,7 +230,7 @@ Renaming an entity in Home Assistant should not break discovery because Environm
 
 ## Contributing
 
-TO DO
+Want support for a new integration? Open an issue with the integration's name and link. I'll review its compatibility with Environmental Card and work on adding support.
 
 ## License
 
