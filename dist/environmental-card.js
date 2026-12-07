@@ -3,7 +3,7 @@
  * ======================================
  * A unified and extensible card for environmental data and alerts from Home Assistant integrations.
  *
- * Support for additional integrations can be added on request or contributed through pull requests.
+ * Support for additional integrations can be added on request.
  *
  * License: MIT
  */
@@ -436,6 +436,20 @@ class EnvironmentalDiscovery {
 		this.entities = entities || Object.values(hass?.entities || {});
 		this.devices = devices || Object.values(hass?.devices || {});
 		this.configEntries = configEntries || [];
+		this.entitiesByConfigEntry = new Map();
+
+		for (const entity of this.entities) {
+			for (const entryId of new Set(envConfigEntryIds(entity))) {
+				if (!this.entitiesByConfigEntry.has(entryId)) this.entitiesByConfigEntry.set(entryId, []);
+				this.entitiesByConfigEntry.get(entryId).push(entity);
+			}
+		}
+
+		const supported = new Set(Object.keys(ENVIRONMENTAL_INTEGRATIONS));
+		this._compatibleEntries = this.configEntries
+			.filter(entry => supported.has(String(entry?.domain || "").toLowerCase()) && this.entitiesByConfigEntry.has(entry.entry_id))
+			.sort((left, right) => String(left.title || left.domain).localeCompare(String(right.title || right.domain)));
+		this._compatibleEntriesById = new Map(this._compatibleEntries.map(entry => [entry.entry_id, entry]));
 	}
 
 	static async load(hass) {
@@ -449,39 +463,36 @@ class EnvironmentalDiscovery {
 	}
 
 	compatibleEntries() {
-		const supported = new Set(Object.keys(ENVIRONMENTAL_INTEGRATIONS));
-		const linkedIds = new Set(this.entities.flatMap(entity => envConfigEntryIds(entity)));
-		return this.configEntries
-			.filter(entry => supported.has(String(entry?.domain || "").toLowerCase()) && linkedIds.has(entry.entry_id))
-			.sort((left, right) => String(left.title || left.domain).localeCompare(String(right.title || right.domain)));
+		return [...this._compatibleEntries];
 	}
 
 	entitiesForConfigEntry(configEntryId) {
-		return this.entities.filter(entry => envConfigEntryIds(entry).includes(configEntryId));
+		return [...(this.entitiesByConfigEntry.get(configEntryId) || [])];
 	}
 
 	capabilities(configEntryId) {
 		const entities = this.entitiesForConfigEntry(configEntryId);
-		const entry = this.compatibleEntries().find(item => item.entry_id === configEntryId);
+		const entry = this._compatibleEntriesById.get(configEntryId);
 		const integration = ENVIRONMENTAL_INTEGRATIONS[String(entry?.domain || entities[0]?.platform || "").toLowerCase()];
 		return integration?.detectCapabilities?.(this, entities) || ENVIRONMENTAL_EMPTY_CAPABILITIES;
 	}
 
 	sourceOptions(configEntryId) {
-		const entry = this.compatibleEntries().find(item => item.entry_id === configEntryId);
+		const entry = this._compatibleEntriesById.get(configEntryId);
 		const integration = ENVIRONMENTAL_INTEGRATIONS[String(entry?.domain || "").toLowerCase()];
 		const capabilities = this.capabilities(configEntryId);
 		return Object.keys(integration?.sources || {}).filter(source => capabilities[source]);
 	}
 
 	context(configEntryId, source) {
-		const entry = this.compatibleEntries().find(item => item.entry_id === configEntryId);
+		const entry = this._compatibleEntriesById.get(configEntryId);
 		const entities = this.entitiesForConfigEntry(configEntryId);
 		const deviceIds = new Set(entities.map(item => item.device_id).filter(Boolean));
 		const devices = this.devices.filter(item => deviceIds.has(item.id));
 		const device = devices[0] || null;
 		return { hass: this.hass, entry, entities, devices, device, configEntryId, source };
 	}
+
 }
 
 // ============================================================================
@@ -1549,7 +1560,6 @@ class EnvironmentalCardStandardDialog extends HTMLElement {
 			overscroll-behavior:contain
 		}
 
-
 		.close {
 			position:absolute;
 			top:10px;
@@ -2155,18 +2165,11 @@ class EnvironmentalCard extends HTMLElement {
 			align-items:center
 		}
 
-
-
 		header.reserved-header {
 			box-sizing:border-box;
 			min-height:44px;
 			padding-right:48px
 		}
-
-
-
-
-
 
 		.message {
 			padding:24px;
@@ -2311,8 +2314,6 @@ class EnvironmentalCard extends HTMLElement {
 		section+section {
 			margin-top:12px
 		}
-
-
 
 		.items {
 			display:grid;
@@ -2472,17 +2473,6 @@ class EnvironmentalCard extends HTMLElement {
 			color:var(--secondary-text-color);
 			font-size:11px
 		}
-
-
-
-
-
-
-
-
-
-
-
 
 		@media(max-width:430px) {
 			.forecast-headings,.forecast-pair { gap:5px }
