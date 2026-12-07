@@ -3,7 +3,7 @@
  * ======================================
  * A unified and extensible card for environmental data and alerts from Home Assistant integrations.
  *
- * Support for additional integrations can be added on request or contributed through pull requests.
+ * Support for additional integrations can be added on request.
  *
  * License: MIT
  */
@@ -1111,6 +1111,7 @@ class EnvironmentalCardDetailsDialog extends HTMLElement {
 		this._params = null;
 		this._closing = false;
 		this._closeTimer = null;
+		this._openFrame = null;
 		this._onKeyDown = event => {
 			if (event.key === "Escape") this.closeDialog();
 		};
@@ -1127,12 +1128,20 @@ class EnvironmentalCardDetailsDialog extends HTMLElement {
 		this.style.pointerEvents = "auto";
 		this._render();
 		document.addEventListener("keydown", this._onKeyDown);
-		requestAnimationFrame(() => this.shadowRoot.querySelector(".backdrop")?.classList.add("open"));
+		if (this._openFrame !== null) cancelAnimationFrame(this._openFrame);
+		this._openFrame = requestAnimationFrame(() => {
+			this._openFrame = null;
+			if (!this._closing && !this.hidden) this.shadowRoot.querySelector(".backdrop")?.classList.add("open");
+		});
 	}
 
 	closeDialog() {
 		if (this._closing) return;
 		this._closing = true;
+		if (this._openFrame !== null) {
+			cancelAnimationFrame(this._openFrame);
+			this._openFrame = null;
+		}
 		document.removeEventListener("keydown", this._onKeyDown);
 		const backdrop = this.shadowRoot.querySelector(".backdrop");
 		backdrop?.classList.remove("open");
@@ -1146,6 +1155,10 @@ class EnvironmentalCardDetailsDialog extends HTMLElement {
 	}
 
 	disconnectedCallback() {
+		if (this._openFrame !== null) {
+			cancelAnimationFrame(this._openFrame);
+			this._openFrame = null;
+		}
 		document.removeEventListener("keydown", this._onKeyDown);
 		if (this._closeTimer !== null) {
 			window.clearTimeout(this._closeTimer);
@@ -1653,7 +1666,27 @@ class EnvironmentalCard extends HTMLElement {
 		this._stateSignature = "";
 		this._localeSignature = "";
 		this._connectionRetry = null;
+		this._disposed = false;
+		this._lifecycleVersion = 0;
 		this._dialogTarget = null;
+	}
+
+	connectedCallback() {
+		this._disposed = false;
+		if (this._hass && this._loadedFor !== this._hass.connection) this._scheduleDiscoveryLoad();
+	}
+
+	disconnectedCallback() {
+		this._disposed = true;
+		this._lifecycleVersion++;
+		if (this._connectionRetry !== null) {
+			window.clearTimeout(this._connectionRetry);
+			this._connectionRetry = null;
+		}
+		this._loading = false;
+		this._loadingFor = null;
+		const dialog = document.querySelector(ENVIRONMENTAL_CARD_DIALOG_TAG);
+		if (dialog?._environmentalOwner === this) dialog.closeDialog();
 	}
 
 	static getConfigElement() { return document.createElement(ENVIRONMENTAL_CARD_EDITOR_TAG); }
@@ -1716,36 +1749,40 @@ class EnvironmentalCard extends HTMLElement {
 	_t(path) { return envTranslate(path, this._language()); }
 
 	_scheduleDiscoveryLoad() {
+		if (this._disposed) return;
 		if (!this._hass?.callWS || (this._loading && this._loadingFor === this._hass.connection)) return;
 		this._loadDiscovery();
 	}
 
 	_scheduleDiscoveryRetry(connection) {
-		if (this._connectionRetry !== null) return;
+		if (this._disposed || this._connectionRetry !== null) return;
 		this._connectionRetry = window.setTimeout(() => {
 			this._connectionRetry = null;
-			if (this._hass?.connection === connection && !this._loadedFor) this._loadDiscovery();
+			if (!this._disposed && this._hass?.connection === connection && !this._loadedFor) this._loadDiscovery();
 		}, 1000);
 	}
 
 	async _loadDiscovery() {
+		if (this._disposed) return;
 		if (!this._hass?.callWS || (this._loading && this._loadingFor === this._hass.connection) || this._loadedFor === this._hass.connection) return;
 
 		const connection = this._hass.connection;
+		const lifecycleVersion = this._lifecycleVersion;
 		this._loading = true;
 		this._loadingFor = connection;
 
 		try {
 			const discovery = await envLoadDiscovery(this._hass);
-			if (this._hass?.connection !== connection) return;
+			if (this._disposed || lifecycleVersion !== this._lifecycleVersion || this._hass?.connection !== connection) return;
 			this._discovery = discovery;
 			this._loadedFor = connection;
 			this._rebuild();
 		} catch (error) {
+			if (this._disposed || lifecycleVersion !== this._lifecycleVersion) return;
 			console.error("[environmental-card] Unable to load Home Assistant registries", error);
 			if (this._hass?.connection === connection) this._scheduleDiscoveryRetry(connection);
 		} finally {
-			if (this._loadingFor === connection) {
+			if (lifecycleVersion === this._lifecycleVersion && this._loadingFor === connection) {
 				this._loading = false;
 				this._loadingFor = null;
 			}
@@ -1970,7 +2007,11 @@ class EnvironmentalCard extends HTMLElement {
 		const details = target?.itemId
 			? period?.sections?.flatMap(section => section.items).find(item => item.id === target.itemId)?.details
 			: period?.summary?.details;
-		if (!details) return;
+		if (!details) {
+			dialog.closeDialog();
+			this._dialogTarget = null;
+			return;
+		}
 		const displayDetails = target?.itemId ? details : { ...details, subtitle: this._sourceSubtitle() };
 		dialog._params = { details: displayDetails, hass: this._hass, language: this._language() };
 		dialog._render();
@@ -2643,6 +2684,13 @@ class EnvironmentalCardEditor extends HTMLElement {
 		this._pendingChange = null;
 		this._receivedConfiguredSelection = false;
 		this._defaultSelectionTimer = null;
+		this._disposed = false;
+		this._lifecycleVersion = 0;
+	}
+
+	connectedCallback() {
+		this._disposed = false;
+		if (this._hass && this._loadedFor !== this._hass.connection) this._load();
 	}
 
 	setConfig(config) {
@@ -2677,23 +2725,25 @@ class EnvironmentalCardEditor extends HTMLElement {
 	_t(path) { return envTranslate(path, this._language()); }
 
 	async _load() {
+		if (this._disposed) return;
 		if (!this._hass?.callWS || (this._loading && this._loadingFor === this._hass.connection) || this._loadedFor === this._hass.connection) return;
 
 		const connection = this._hass.connection;
+		const lifecycleVersion = this._lifecycleVersion;
 		this._loading = true;
 		this._loadingFor = connection;
 
 		try {
 			const discovery = await envLoadDiscovery(this._hass);
-			if (this._hass?.connection !== connection) return;
+			if (this._disposed || lifecycleVersion !== this._lifecycleVersion || this._hass?.connection !== connection) return;
 			this._discovery = discovery;
 			this._loadedFor = connection;
 			this._scheduleDefaultSelection();
 			this._render();
 		} catch (error) {
-			if (this._hass?.connection === connection) console.error("[environmental-card][editor] Unable to load registries", error);
+			if (!this._disposed && lifecycleVersion === this._lifecycleVersion && this._hass?.connection === connection) console.error("[environmental-card][editor] Unable to load registries", error);
 		} finally {
-			if (this._loadingFor === connection) {
+			if (lifecycleVersion === this._lifecycleVersion && this._loadingFor === connection) {
 				this._loading = false;
 				this._loadingFor = null;
 			}
@@ -2705,11 +2755,11 @@ class EnvironmentalCardEditor extends HTMLElement {
 	_sources() { return this._config?.config_entry ? this._discovery?.sourceOptions(this._config.config_entry) || [] : []; }
 
 	_scheduleDefaultSelection() {
-		if (this._receivedConfiguredSelection || this._defaultSelectionTimer !== null) return;
+		if (this._disposed || this._receivedConfiguredSelection || this._defaultSelectionTimer !== null) return;
 
 		this._defaultSelectionTimer = window.setTimeout(() => {
 			this._defaultSelectionTimer = null;
-			this._applyDefaultSelection();
+			if (!this._disposed) this._applyDefaultSelection();
 		}, 250);
 	}
 
@@ -2740,6 +2790,15 @@ class EnvironmentalCardEditor extends HTMLElement {
 	}
 
 	disconnectedCallback() {
+		this._disposed = true;
+		this._lifecycleVersion++;
+		if (this._pendingChangeFrame !== null) {
+			cancelAnimationFrame(this._pendingChangeFrame);
+			this._pendingChangeFrame = null;
+		}
+		this._pendingChanges = null;
+		this._loading = false;
+		this._loadingFor = null;
 		if (this._defaultSelectionTimer !== null) {
 			window.clearTimeout(this._defaultSelectionTimer);
 			this._defaultSelectionTimer = null;
@@ -3068,6 +3127,7 @@ class EnvironmentalCardEditor extends HTMLElement {
 	}
 
 	_queueSelectorChange(element, event) {
+		if (this._disposed) return;
 		const value = element.tagName?.toLowerCase() === "ha-selector"
 			? event.detail?.value
 			: element.tagName?.toLowerCase() === "ha-switch" ? element.checked : element.value;
@@ -3077,6 +3137,7 @@ class EnvironmentalCardEditor extends HTMLElement {
 		if (this._pendingChangeFrame !== null) return;
 		this._pendingChangeFrame = requestAnimationFrame(() => {
 			this._pendingChangeFrame = null;
+			if (this._disposed) return;
 			const changes = this._pendingChanges;
 			this._pendingChanges = null;
 			for (const [key, nextValue] of changes || []) this._applyChange(key, nextValue);
