@@ -15,15 +15,12 @@ Environmental Card automatically discovers compatible Home Assistant integration
 - Automatic integration and entity discovery through Home Assistant registries
 - Visual configuration editor
 - Standard and compact Tile layouts
-- Clickable Tile layout that opens the full Standard card in a popup
 - Current and D+1 forecast data when provided by the integration
 - Global alert panel with localized title, level indicator, optional integration/location subtitle, and progress bar
 - Unified, native, and custom color schemes
 - Light and dark theme support
 - Responsive desktop and mobile layouts
-- Home Assistant language, date, and 12/24-hour time preferences
 - Multiple instances of the same integration
-- Detail popups for supported data
 - Normalized integration model designed for future integrations
 
 ## 📡 Supported integrations and Data sources
