@@ -288,7 +288,10 @@ function envAvailability(state, label = "") {
 }
 
 function envNumber(value) {
-	const number = Number.parseFloat(value);
+	if (typeof value !== "number" && typeof value !== "string") return null;
+	const text = String(value).trim();
+	if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text)) return null;
+	const number = Number(text);
 	return Number.isFinite(number) ? number : null;
 }
 
@@ -1643,6 +1646,7 @@ class EnvironmentalCard extends HTMLElement {
 		this._hass = null;
 		this._discovery = null;
 		this._loading = false;
+		this._loadingFor = null;
 		this._loadedFor = null;
 		this._model = null;
 		this._trackedEntityIds = [];
@@ -1712,7 +1716,7 @@ class EnvironmentalCard extends HTMLElement {
 	_t(path) { return envTranslate(path, this._language()); }
 
 	_scheduleDiscoveryLoad() {
-		if (!this._hass?.callWS || this._loading) return;
+		if (!this._hass?.callWS || (this._loading && this._loadingFor === this._hass.connection)) return;
 		this._loadDiscovery();
 	}
 
@@ -1725,10 +1729,11 @@ class EnvironmentalCard extends HTMLElement {
 	}
 
 	async _loadDiscovery() {
-		if (!this._hass?.callWS || this._loading || this._loadedFor === this._hass.connection) return;
+		if (!this._hass?.callWS || (this._loading && this._loadingFor === this._hass.connection) || this._loadedFor === this._hass.connection) return;
 
 		const connection = this._hass.connection;
 		this._loading = true;
+		this._loadingFor = connection;
 
 		try {
 			const discovery = await envLoadDiscovery(this._hass);
@@ -1738,9 +1743,12 @@ class EnvironmentalCard extends HTMLElement {
 			this._rebuild();
 		} catch (error) {
 			console.error("[environmental-card] Unable to load Home Assistant registries", error);
-			this._scheduleDiscoveryRetry(connection);
+			if (this._hass?.connection === connection) this._scheduleDiscoveryRetry(connection);
 		} finally {
-			this._loading = false;
+			if (this._loadingFor === connection) {
+				this._loading = false;
+				this._loadingFor = null;
+			}
 		}
 	}
 
@@ -2629,6 +2637,7 @@ class EnvironmentalCardEditor extends HTMLElement {
 		this._hass = null;
 		this._discovery = null;
 		this._loading = false;
+		this._loadingFor = null;
 		this._loadedFor = null;
 		this._pendingChangeFrame = null;
 		this._pendingChange = null;
@@ -2668,10 +2677,11 @@ class EnvironmentalCardEditor extends HTMLElement {
 	_t(path) { return envTranslate(path, this._language()); }
 
 	async _load() {
-		if (!this._hass?.callWS || this._loading || this._loadedFor === this._hass.connection) return;
+		if (!this._hass?.callWS || (this._loading && this._loadingFor === this._hass.connection) || this._loadedFor === this._hass.connection) return;
 
 		const connection = this._hass.connection;
 		this._loading = true;
+		this._loadingFor = connection;
 
 		try {
 			const discovery = await envLoadDiscovery(this._hass);
@@ -2681,9 +2691,12 @@ class EnvironmentalCardEditor extends HTMLElement {
 			this._scheduleDefaultSelection();
 			this._render();
 		} catch (error) {
-			console.error("[environmental-card][editor] Unable to load registries", error);
+			if (this._hass?.connection === connection) console.error("[environmental-card][editor] Unable to load registries", error);
 		} finally {
-			this._loading = false;
+			if (this._loadingFor === connection) {
+				this._loading = false;
+				this._loadingFor = null;
+			}
 		}
 	}
 
