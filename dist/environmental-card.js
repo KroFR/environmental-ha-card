@@ -3,7 +3,7 @@
  * ======================================
  * A unified and extensible card for environmental data and alerts from Home Assistant integrations.
  *
- * Support for additional integrations can be added on request.
+ * Support for additional integrations can be added on request or contributed through pull requests.
  *
  * License: MIT
  */
@@ -72,20 +72,13 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			nextEnd: "Fin de la restriction",
 			nextRestrictionStart: "Début de la prochaine restriction",
 			nextRestrictionEnd: "Fin de la restriction",
-			updatedAt: "Mise à jour",
-			provider: "Fournisseur",
-			location: "Zone",
-			detected: "Données détectées",
 			details: "Détails",
 			close: "Fermer",
 			level: "Niveau",
-			atmoPollution: "Pollution",
 			globalPollution: "Qualité de l’air - Pollution",
 			globalPollen: "Qualité de l’air - Pollen",
 			globalWater: "Restrictions d’eau",
 			currentWaterRestrictions: "Restrictions d’eau en cours",
-			atmoPollen: "Pollens",
-			vigieauAlert: "VigiEau",
 			alertLevelOf: "Alerte niveau {level} sur {maximum}"
 		},
 		editor: {
@@ -108,13 +101,8 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			title: "Titre de la carte",
 			language: "Langue",
 			showSummary: "Afficher le niveau global",
-			showTitle: "Afficher le titre",
-			showIcon: "Afficher l’icône",
-			showSubtitle: "Afficher le sous-titre",
 			showSummarySubtitle: "Afficher le sous-titre de l’alerte globale",
 			showBackground: "Afficher le fond de la carte",
-			showSectionTitle: "Afficher le nom de la section",
-			columns: "Colonnes",
 			data: "Données",
 			showForecast: "Afficher les prévisions J+1",
 			showMeasurements: "Afficher les concentrations",
@@ -179,20 +167,13 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			nextEnd: "Restriction ends",
 			nextRestrictionStart: "Start of the next restriction",
 			nextRestrictionEnd: "End of the restriction",
-			updatedAt: "Updated",
-			provider: "Provider",
-			location: "Area",
-			detected: "Detected data",
 			details: "Details",
 			close: "Close",
 			level: "Level",
-			atmoPollution: "Pollution",
 			globalPollution: "Air quality - Pollution",
 			globalPollen: "Air quality - Pollen",
 			globalWater: "Water restrictions",
 			currentWaterRestrictions: "Current water restrictions",
-			atmoPollen: "Pollen",
-			vigieauAlert: "VigiEau",
 			alertLevelOf: "Alert level {level} of {maximum}"
 		},
 		editor: {
@@ -215,13 +196,8 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			title: "Card title",
 			language: "Language",
 			showSummary: "Show global level",
-			showTitle: "Show title",
-			showIcon: "Show icon",
-			showSubtitle: "Show subtitle",
 			showSummarySubtitle: "Show global alert subtitle",
 			showBackground: "Show card background",
-			showSectionTitle: "Show section title",
-			columns: "Columns",
 			data: "Data",
 			showForecast: "Show D+1 forecast",
 			showMeasurements: "Show concentrations",
@@ -376,7 +352,6 @@ const ENVIRONMENTAL_DEFAULT_CONFIG = {
 	show_summary: true,
 	show_summary_subtitle: true,
 	show_background: true,
-	show_section_title: true,
 	show_forecast: true,
 	show_measurements: true,
 	show_inactive: true,
@@ -485,10 +460,6 @@ class EnvironmentalDiscovery {
 		return this.entities.filter(entry => envConfigEntryIds(entry).includes(configEntryId));
 	}
 
-	devicesForConfigEntry(configEntryId) {
-		return this.devices.filter(device => envConfigEntryIds(device).includes(configEntryId));
-	}
-
 	capabilities(configEntryId) {
 		const entities = this.entitiesForConfigEntry(configEntryId);
 		const entry = this.compatibleEntries().find(item => item.entry_id === configEntryId);
@@ -522,7 +493,6 @@ class EnvironmentalAdapter {
 		this.context = context;
 		this.hass = context.hass;
 		this.language = language;
-		this.registryByEntity = new Map(context.entities.map(entry => [entry.entity_id, entry]));
 	}
 
 	state(entry) { return entry?.entity_id ? this.hass?.states?.[entry.entity_id] || null : null; }
@@ -2185,13 +2155,7 @@ class EnvironmentalCard extends HTMLElement {
 			align-items:center
 		}
 
-		header.without-icon {
-			grid-template-columns:minmax(0,1fr)
-		}
 
-		header.without-summary {
-			margin-bottom:12px
-		}
 
 		header.reserved-header {
 			box-sizing:border-box;
@@ -2199,41 +2163,10 @@ class EnvironmentalCard extends HTMLElement {
 			padding-right:48px
 		}
 
-		.hero-icon {
-			display:grid;
-			place-items:center;
-			width:40px;
-			height:40px;
-			border-radius:50%;
-			color:var(--hero-color);
-			background:color-mix(in srgb,var(--hero-color) 16%,transparent)
-		}
 
-		.hero-icon ha-icon {
-			--mdc-icon-size:23px
-		}
 
-		.header-copy {
-			min-width:0
-		}
 
-		.header-copy h2 {
-			margin:0;
-			color:var(--primary-text-color);
-			font-size:18px;
-			font-weight:600;
-			line-height:1.25
-		}
 
-		.header-copy span {
-			display:block;
-			overflow:hidden;
-			margin-top:2px;
-			color:var(--secondary-text-color);
-			font-size:11px;
-			text-overflow:ellipsis;
-			white-space:nowrap
-		}
 
 		.message {
 			padding:24px;
@@ -2379,20 +2312,7 @@ class EnvironmentalCard extends HTMLElement {
 			margin-top:12px
 		}
 
-		h3 {
-			display:flex;
-			align-items:center;
-			gap:7px;
-			margin:0 2px 8px;
-			color:var(--primary-text-color);
-			font-size:14px;
-			font-weight:600
-		}
 
-		h3 ha-icon {
-			color:var(--primary-color);
-			--mdc-icon-size:18px
-		}
 
 		.items {
 			display:grid;
@@ -2554,88 +2474,15 @@ class EnvironmentalCard extends HTMLElement {
 		}
 
 
-		.comparison {
-			display:grid;
-			gap:6px
-		}
 
-		.comparison-row {
-			display:grid;
-			grid-template-columns:minmax(120px,1.2fr) repeat(2,minmax(105px,1fr));
-			gap:7px;
-			align-items:stretch
-		}
 
-		.comparison-title {
-			display:flex;
-			align-items:center;
-			gap:8px;
-			min-width:0;
-			min-height:54px;
-			box-sizing:border-box;
-			padding:9px 10px;
-			border:1px solid color-mix(in srgb,var(--divider-color) 72%,transparent);
-			border-radius:12px;
-			background:color-mix(in srgb,var(--primary-text-color) 3%,transparent)
-		}
 
-		.comparison-title ha-icon {
-			box-sizing:border-box;
-			width:34px;
-			height:34px;
-			flex:none;
-			padding:7px;
-			border-radius:50%;
-			background:color-mix(in srgb,var(--current-alert-color) 14%,transparent);
-			color:var(--current-alert-color);
-			--mdc-icon-size:20px
-		}
 
-		.comparison-title strong {
-			overflow:hidden;
-			font-size:12px;
-			font-weight:600;
-			text-overflow:ellipsis;
-			white-space:nowrap
-		}
 
-		.period-value {
-			display:grid;
-			align-content:center;
-			min-width:0;
-			min-height:54px;
-			box-sizing:border-box;
-			padding:9px 10px;
-			border:1px solid color-mix(in srgb,var(--divider-color) 72%,transparent);
-			border-radius:12px;
-			color:var(--primary-text-color);
-			background:color-mix(in srgb,var(--item-color) 7%,transparent);
-			font:inherit;
-			text-align:left;
-			cursor:default
-		}
 
-		.period-value.clickable {
-			cursor:pointer
-		}
 
-		.period-value small,.period-value strong {
-			display:block;
-			overflow:hidden;
-			text-overflow:ellipsis;
-			white-space:nowrap
-		}
 
-		.period-value small {
-			color:var(--secondary-text-color);
-			font-size:9px
-		}
 
-		.period-value strong {
-			margin-top:2px;
-			color:var(--item-color);
-			font-size:11px
-		}
 
 		@media(max-width:430px) {
 			.forecast-headings,.forecast-pair { gap:5px }
@@ -2648,19 +2495,6 @@ class EnvironmentalCard extends HTMLElement {
 			}
 			.summary-row {
 				margin-bottom:10px
-			}
-			.comparison-row {
-				grid-template-columns:minmax(95px,1fr) repeat(2,minmax(82px,.8fr));
-				gap:4px
-			}
-			.comparison-title,.period-value {
-				padding:7px 6px
-			}
-			.comparison-title {
-				gap:5px
-			}
-			.comparison-title strong {
-				font-size:11px
 			}
 		}
 		`;
@@ -2681,7 +2515,6 @@ class EnvironmentalCardEditor extends HTMLElement {
 		this._loadingFor = null;
 		this._loadedFor = null;
 		this._pendingChangeFrame = null;
-		this._pendingChange = null;
 		this._receivedConfiguredSelection = false;
 		this._defaultSelectionTimer = null;
 		this._disposed = false;
