@@ -2678,8 +2678,7 @@ class EnvironmentalCardEditor extends HTMLElement {
 		const sources = this._sources();
 		const capabilities = this._config.config_entry ? this._discovery?.capabilities(this._config.config_entry) || {} : {};
 		const sourceSection = entries.length ? `${this._selector("config_entry", this._t("editor.integration"), "integration")}${this._selector("source", this._t("editor.dataType"), "source")}` : `<p>${envEscape(this._t("editor.noCompatible"))}</p>`;
-		const forecastDisplayed = capabilities.forecast1d && this._config.show_forecast !== false;
-		const general = `${this._selector("layout", this._t("editor.layout"), "layout")}<div class="general-field-row${forecastDisplayed ? " single-field" : ""}">${this._selector("language", this._t("editor.language"), "language")}</div>`;
+		const general = `${this._selector("layout", this._t("editor.layout"), "layout")}${this._selector("language", this._t("editor.language"), "language")}`;
 		const customColors = this._config.color_scheme === "custom" ? `<div class="custom-colors">${[
 			["color_low", "colorLow"], ["color_mild", "colorMild"], ["color_moderate", "colorModerate"], ["color_high", "colorHigh"],
 			["color_very_high", "colorVeryHigh"], ["color_extreme", "colorExtreme"], ["color_unavailable", "colorUnavailable"]
@@ -2788,17 +2787,6 @@ class EnvironmentalCardEditor extends HTMLElement {
 			min-width:0
 		}
 
-		.general-field-row {
-			display:grid;
-			grid-template-columns:repeat(2,minmax(0,1fr));
-			gap:10px;
-			min-width:0
-		}
-
-		.general-field-row.single-field {
-			grid-template-columns:1fr
-		}
-
 		.custom-colors {
 			display:grid;
 			grid-template-columns:repeat(2,minmax(0,1fr));
@@ -2825,12 +2813,6 @@ class EnvironmentalCardEditor extends HTMLElement {
 		.appearance-grid .switch span {
 			min-width:0;
 			overflow-wrap:anywhere
-		}
-
-		@media(max-width:340px) {
-			.general-field-row {
-				grid-template-columns:1fr
-			}
 		}
 
 		ha-selector {
