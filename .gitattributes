@@ -1,0 +1,5 @@
+* text=auto
+*.js text eol=lf
+dist/environmental-card.js linguist-vendored=false
+dist/environmental-card.js linguist-generated=false
+dist/environmental-card.js linguist-detectable=true
