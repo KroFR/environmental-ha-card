@@ -174,44 +174,32 @@ Environmental Card is designed for both desktop and mobile dashboards.
 - Tile cards support Home Assistant Sections grid sizing.
 - Kleenex detail results use three columns on desktop and one column on mobile.
 
-## Architecture and integration contract
+## Adding New Integrations
 
-Environmental Card uses adapters to convert integration-specific data into a normalized model consumed by the UI.
+Want support for a new integration? Open an issue with the integration's name and link. I'll review its compatibility with Environmental Card and consider adding support.
 
-Supported integrations are registered in `ENVIRONMENTAL_INTEGRATIONS` and declare:
+### Integration Architecture
 
-- supported data sources;
-- an adapter;
-- capability detection.
+Environmental Card uses an adapter-based architecture to transform integration-specific data into a normalized model shared by the UI.
 
-Adapters produce a normalized model containing:
+Each supported integration is registered in `ENVIRONMENTAL_INTEGRATIONS` and defines:
 
-- source metadata;
-- capabilities;
-- current and optional forecast periods;
-- global summaries;
-- sections and items;
-- normalized severity levels;
-- source entity references.
+- Supported data sources
+- An integration-specific adapter
+- Capability detection
 
-Models are checked by `validateEnvironmentalModel()` before they are rendered.
+Adapters transform source data into a normalized model containing:
 
-This architecture is intended to make future integration support possible without adding integration-specific logic to the main renderer.
+- Source metadata and entity references
+- Supported capabilities
+- Current and optional forecast periods
+- Global summaries
+- Sections and items
+- Normalized severity levels
 
-## Adding another integration
+Before rendering, each model is validated using `validateEnvironmentalModel()`.
 
-Contributions for additional environmental integrations are welcome.
-
-A new integration should primarily add:
-
-1. an adapter;
-2. capability detection;
-3. an entry in `ENVIRONMENTAL_INTEGRATIONS`;
-4. translations;
-5. severity and native color mappings;
-6. tests or representative fixtures for the integration model.
-
-New integrations should use the normalized severity scale rather than introducing UI-specific colors or conditions into the main card renderer.
+This architecture keeps integration-specific logic separate from the main renderer, making it easier to add new integrations without modifying the core UI.
 
 ## 🛠️ Troubleshooting
 
@@ -227,10 +215,6 @@ Verify that:
 ### Renamed entities
 
 Renaming an entity in Home Assistant should not break discovery because Environmental Card associates entities with their integration through the Home Assistant registries and `config_entry_id`.
-
-## Contributing
-
-Want support for a new integration? Open an issue with the integration's name and link. I'll review its compatibility with Environmental Card and work on adding support.
 
 ## License
 
