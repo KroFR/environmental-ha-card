@@ -555,9 +555,21 @@ class EnvironmentalAdapter {
 // ATMO FRANCE ADAPTERS
 // ============================================================================
 
+function envAtmoIdentity(entry) {
+	const match = String(entry?.unique_id || "").match(/^[^-]+-\d+-(.+?)(-J\+1)?$/i);
+	if (!match) return null;
+	const label = envNormalize(match[1]);
+	const forecast = Boolean(match[2]);
+	const pollution = { "qualite globale": "global", ozone: "ozone", pm10: "pm10", pm25: "pm25", "dioxyde d'azote": "no2", "dioxyde de soufre": "so2" };
+	if (Object.prototype.hasOwnProperty.call(pollution, label)) return { source: "pollution", role: pollution[label], forecast };
+	if (label === "qualite globale pollen") return { source: "pollen", kind: "global", forecast };
+	const pollen = label.match(/^(niveau|concentration) (ambroisie|armoise|aulne|bouleau|gramine|olivier)$/);
+	return pollen ? { source: "pollen", kind: pollen[1] === "niveau" ? "level" : "concentration", pollen: pollen[2], forecast } : null;
+}
 const ENVIRONMENTAL_ATMO_COLORS = ["#ddd", "#50f0e6", "#50ccaa", "#f0e641", "#ff5050", "#960032", "#872181", "#888"];
 
 class AtmoAdapterBase extends EnvironmentalAdapter {
+	isForecast(entry) { return envAtmoIdentity(entry)?.forecast === true; }
 	atmoStatus(entry) {
 		const state = this.state(entry);
 		const pollen = this.context.source === "pollen";
@@ -603,16 +615,7 @@ class AtmoAdapterBase extends EnvironmentalAdapter {
 }
 
 class AtmoAirQualityAdapter extends AtmoAdapterBase {
-	role(entry) {
-		const text = this.text(entry).replace(/j\s*\+\s*1/g, "");
-		if (text.includes("qualite globale") && !text.includes("pollen")) return "global";
-		if (/pm\s*2[.,]?5|pm25/.test(text)) return "pm25";
-		if (/pm\s*10|pm10/.test(text)) return "pm10";
-		if (text.includes("ozone")) return "ozone";
-		if (/dioxyde d azote|dioxyde_de?d?_?azote|no2/.test(text)) return "no2";
-		if (/dioxyde de soufre|dioxyde_de_soufre|so2/.test(text)) return "so2";
-		return null;
-	}
+	role(entry) { const id = envAtmoIdentity(entry); return id?.source === "pollution" ? id.role : null; }
 
 	title(role) { return ({ pm25: "PM2.5", pm10: "PM10", ozone: "Ozone", no2: "NO₂", so2: "SO₂" })[role] || role; }
 
@@ -644,19 +647,9 @@ class AtmoAirQualityAdapter extends AtmoAdapterBase {
 }
 
 class AtmoPollenAdapter extends AtmoAdapterBase {
-	pollenIdentity(entry) {
-		const text = this.text(entry).replace(/j\s*\+\s*1/g, "");
-		const names = ["ambroisie", "armoise", "aulne", "bouleau", "gramine", "olivier"];
-		return names.find(name => text.includes(name)) || null;
-	}
+	pollenIdentity(entry) { const id = envAtmoIdentity(entry); return id?.source === "pollen" ? id.pollen || null : null; }
 
-	kind(entry) {
-		const text = this.text(entry);
-		if (text.includes("qualite globale pollen")) return "global";
-		if (text.includes("concentration")) return "concentration";
-		if (text.includes("niveau")) return "level";
-		return null;
-	}
+	kind(entry) { const id = envAtmoIdentity(entry); return id?.source === "pollen" ? id.kind : null; }
 
 	pollenTitle(id) { return id === "gramine" ? "Graminé" : id.charAt(0).toUpperCase() + id.slice(1); }
 
@@ -987,12 +980,11 @@ const ENVIRONMENTAL_SEVERITIES = new Set(["unavailable", "low", "mild", "moderat
 const ENVIRONMENTAL_EMPTY_CAPABILITIES = Object.freeze({ current: false, forecast1d: false, details: false, measurements: false, schedules: false, inactiveItems: false });
 
 function envAtmoCapabilities(discovery, entities) {
-	const texts = entities.map(item => envNormalize(`${item.unique_id || ""} ${item.original_name || ""}`));
-	const pollution = texts.some(text => /qualite globale|pm25|pm10|ozone|dioxyde/.test(text) && !text.includes("pollen"));
-	const pollen = texts.some(text => /pollen|niveau ambroisie|niveau armoise|niveau aulne|niveau bouleau|niveau gramine|niveau olivier/.test(text));
-	return { current: pollution || pollen, pollution, pollen, forecast1d: texts.some(text => /j\s*\+\s*1/.test(text)), details: false, measurements: pollen, schedules: false, inactiveItems: false };
+	const ids = entities.map(envAtmoIdentity).filter(Boolean);
+	const pollution = ids.some(id => id.source === "pollution" && id.role === "global" && !id.forecast);
+	const pollen = ids.some(id => id.source === "pollen" && id.kind === "global" && !id.forecast);
+	return { current: pollution || pollen, pollution, pollen, forecast1d: ids.some(id => id.forecast && ((id.source === "pollution" && pollution) || (id.source === "pollen" && pollen))), details: false, measurements: pollen, schedules: false, inactiveItems: false };
 }
-
 function envKleenexCapabilities(discovery, entities) {
 	const categoryKeys = new Set(["trees", "grass", "weeds"]);
 	const categories = entities.filter(item => categoryKeys.has(String(item.translation_key || "").toLowerCase()));
