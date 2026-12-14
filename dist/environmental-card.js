@@ -12,7 +12,7 @@
 // CARD METADATA AND CUSTOM ELEMENT TAGS
 // ============================================================================
 
-const ENVIRONMENTAL_CARD_VERSION = "2026.12.4";
+const ENVIRONMENTAL_CARD_VERSION = "2026.12.5";
 const ENVIRONMENTAL_CARD_TAG = "environmental-card";
 const ENVIRONMENTAL_CARD_EDITOR_TAG = "environmental-card-editor";
 const ENVIRONMENTAL_CARD_DIALOG_TAG = "environmental-card-details-dialog";
@@ -221,13 +221,13 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 
 function envLanguage(hass, configured = "auto") {
 	if (configured !== "auto" && ENVIRONMENTAL_TRANSLATIONS[configured]) return configured;
-	const language = String(hass?.locale?.language || hass?.language || "fr").toLowerCase().split("-")[0];
-	return ENVIRONMENTAL_TRANSLATIONS[language] ? language : "fr";
+	const language = String(hass?.locale?.language || hass?.language || "en").toLowerCase().split("-")[0];
+	return ENVIRONMENTAL_TRANSLATIONS[language] ? language : "en";
 }
 
-function envTranslate(path, language = "fr") {
+function envTranslate(path, language = "en") {
 	const read = source => path.split(".").reduce((value, key) => value?.[key], source);
-	return String(read(ENVIRONMENTAL_TRANSLATIONS[language]) ?? read(ENVIRONMENTAL_TRANSLATIONS.fr) ?? path);
+	return String(read(ENVIRONMENTAL_TRANSLATIONS[language]) ?? read(ENVIRONMENTAL_TRANSLATIONS.en) ?? path);
 }
 
 function envEscape(value) {
