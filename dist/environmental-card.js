@@ -815,10 +815,15 @@ class KleenexPollenAdapter extends EnvironmentalAdapter {
 // ============================================================================
 
 class VigieauAdapter extends EnvironmentalAdapter {
-	isNumericLevel(entry) { return /niveau d alerte.*numerique|alert level.*numeric|_numeric$/.test(this.text(entry)); }
-
-	isTextLevel(entry) { return !this.isNumericLevel(entry) && /niveau d alerte|alert level/.test(this.text(entry)); }
-
+	levelIdentity(entry) {
+		const key = envNormalize(entry?.translation_key).replace(/[\s-]+/g, "_");
+		const uniqueId = String(entry?.unique_id || "").toLowerCase();
+		if (["alert_level_numeric", "numeric_alert_level", "niveau_alerte_numerique"].includes(key) || /(?:_|-)numeric$/.test(uniqueId)) return "numeric";
+		if (["alert_level", "niveau_alerte", "alert_level_text"].includes(key) || /(?:_|-)alert_level$/.test(uniqueId)) return "text";
+		return null;
+	}
+	isNumericLevel(entry) { return this.levelIdentity(entry) === "numeric"; }
+	isTextLevel(entry) { return this.levelIdentity(entry) === "text"; }
 	isRestriction(entry) { return entry.entity_id?.startsWith("sensor.") && !this.isTextLevel(entry) && !this.isNumericLevel(entry) && ("currently_restricted" in (this.state(entry)?.attributes || {})); }
 
 	friendlyTitle(state) {
