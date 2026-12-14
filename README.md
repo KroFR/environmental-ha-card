@@ -149,9 +149,9 @@ The custom palette applies consistently to the Standard layout, Tile layout, glo
 
 Environmental Card discovers compatible integrations through Home Assistant's configuration, entity, and device registries.
 
-Entities are associated with their integration instance through `config_entry_id`. This means the card does not rely on user-facing entity names and continues to work with renamed entities.
+Entities are associated with their integration instance through `config_entry_id`, allowing multiple instances of the same supported integration to be selected independently in the visual editor.
 
-Multiple instances of the same supported integration can be selected independently in the visual editor.
+Data sources are identified using integration-specific entity metadata, such as unique IDs and translation keys, rather than relying solely on user-facing entity names.
 
 ## Forecast behavior
 
