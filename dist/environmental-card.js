@@ -12,7 +12,7 @@
 // CARD METADATA AND CUSTOM ELEMENT TAGS
 // ============================================================================
 
-const ENVIRONMENTAL_CARD_VERSION = "2026.12.3";
+const ENVIRONMENTAL_CARD_VERSION = "2026.12.4";
 const ENVIRONMENTAL_CARD_TAG = "environmental-card";
 const ENVIRONMENTAL_CARD_EDITOR_TAG = "environmental-card-editor";
 const ENVIRONMENTAL_CARD_DIALOG_TAG = "environmental-card-details-dialog";
@@ -556,7 +556,7 @@ class EnvironmentalAdapter {
 // ============================================================================
 
 function envAtmoIdentity(entry) {
-	const match = String(entry?.unique_id || "").match(/^[^-]+-\d+-(.+?)(-J\+1)?$/i);
+	const match = String(entry?.unique_id || "").match(/^[^-]+-(?:[0-9]{5}|2[AB][0-9]{3})-(.+?)(-J\+1)?$/i);
 	if (!match) return null;
 	const label = envNormalize(match[1]);
 	const forecast = Boolean(match[2]);
