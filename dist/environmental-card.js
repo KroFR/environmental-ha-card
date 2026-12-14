@@ -12,7 +12,7 @@
 // CARD METADATA AND CUSTOM ELEMENT TAGS
 // ============================================================================
 
-const ENVIRONMENTAL_CARD_VERSION = "2026.12.2";
+const ENVIRONMENTAL_CARD_VERSION = "2026.12.3";
 const ENVIRONMENTAL_CARD_TAG = "environmental-card";
 const ENVIRONMENTAL_CARD_EDITOR_TAG = "environmental-card-editor";
 const ENVIRONMENTAL_CARD_DIALOG_TAG = "environmental-card-details-dialog";
@@ -721,8 +721,8 @@ const ENVIRONMENTAL_KLEENEX_LEVELS = {
 
 class KleenexPollenAdapter extends EnvironmentalAdapter {
 	category(entry) {
-		const name = envNormalize(entry?.original_name);
-		return ({ arbres: "trees", graminees: "grass", herbacees: "weeds" })[name] || null;
+		const key = String(entry?.translation_key || "").toLowerCase();
+		return ["trees", "grass", "weeds"].includes(key) ? key : null;
 	}
 
 	categoryTitle(id) {
@@ -994,8 +994,8 @@ function envAtmoCapabilities(discovery, entities) {
 }
 
 function envKleenexCapabilities(discovery, entities) {
-	const categoryNames = new Set(["arbres", "graminees", "herbacees"]);
-	const categories = entities.filter(item => categoryNames.has(envNormalize(item.original_name)));
+	const categoryKeys = new Set(["trees", "grass", "weeds"]);
+	const categories = entities.filter(item => categoryKeys.has(String(item.translation_key || "").toLowerCase()));
 	const states = categories.map(item => discovery.hass?.states?.[item.entity_id]).filter(Boolean);
 	return {
 		current: categories.length > 0,
