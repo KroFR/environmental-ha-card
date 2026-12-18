@@ -40,7 +40,6 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			custom: "Personnalisé"
 		},
 		card: {
-			title: "Environnement",
 			noSource: "Configurez la carte pour afficher les données environnementales de vos intégrations.",
 			noData: "Aucune donnée compatible n’a été trouvée.",
 			loading: "Chargement…"
@@ -98,7 +97,6 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			colorVeryHigh: "Très élevé",
 			colorExtreme: "Extrême",
 			colorUnavailable: "Indisponible",
-			title: "Titre de la carte",
 			language: "Langue",
 			showSummary: "Afficher le niveau global",
 			showSummarySubtitle: "Afficher le sous-titre de l’alerte globale",
@@ -135,7 +133,6 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			custom: "Custom"
 		},
 		card: {
-			title: "Environment",
 			noSource: "Configure the card to display environmental data from your integrations.",
 			noData: "No compatible data was found.",
 			loading: "Loading…"
@@ -193,7 +190,6 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			colorVeryHigh: "Very high",
 			colorExtreme: "Extreme",
 			colorUnavailable: "Unavailable",
-			title: "Card title",
 			language: "Language",
 			showSummary: "Show global level",
 			showSummarySubtitle: "Show global alert subtitle",
@@ -309,12 +305,6 @@ function envSourceTitle(source, language = "fr") {
 	return envTranslate(`source.${source}`, language);
 }
 
-function envCardTitle(source, language = "fr") {
-	if (["pollution", "pollen"].includes(source)) return "Air Quality";
-	if (source === "pollen_radar") return "Pollen Radar";
-	return envSourceTitle(source, language);
-}
-
 function envIntegrationTitle(entry) {
 	const title = String(entry?.title || entry?.domain || "").trim();
 	const domain = String(entry?.domain || "").toLowerCase();
@@ -339,7 +329,6 @@ const ENVIRONMENTAL_DEFAULT_CONFIG = {
 	layout: "standard",
 	config_entry: "",
 	source: "",
-	title: "",
 	language: "auto",
 	color_scheme: "unified",
 	color_low: "#7CB342",
@@ -2659,9 +2648,8 @@ class EnvironmentalCardEditor extends HTMLElement {
 		if (options) {
 			return `<label class="field"><span>${envEscape(label)}</span><select data-config="${envEscape(key)}">${options.map(option => `<option value="${envEscape(option.value)}"${String(option.value) === current ? " selected" : ""}>${envEscape(option.label)}</option>`).join("")}</select></label>`;
 		}
-		const placeholder = key === "title" ? envCardTitle(this._config.source || "water_restrictions", this._language()) : "";
 		const inputType = type === "color" ? "color" : "text";
-		return `<label class="field"><span>${envEscape(label)}</span><input type="${inputType}" data-config="${envEscape(key)}" value="${envEscape(current)}" placeholder="${envEscape(placeholder)}"></label>`;
+		return `<label class="field"><span>${envEscape(label)}</span><input type="${inputType}" data-config="${envEscape(key)}" value="${envEscape(current)}"></label>`;
 	}
 
 	_switch(key, label) {
