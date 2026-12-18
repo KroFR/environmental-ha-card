@@ -1551,6 +1551,8 @@ class EnvironmentalCardStandardDialog extends HTMLElement {
 		}
 
 		.card-host {
+			box-sizing:border-box;
+			padding-top:44px;
 			max-height:calc(100dvh - 32px);
 			overflow:auto;
 			overscroll-behavior:contain
@@ -1558,8 +1560,8 @@ class EnvironmentalCardStandardDialog extends HTMLElement {
 
 		.close {
 			position:absolute;
-			top:10px;
-			right:10px;
+			top:2px;
+			right:0px;
 			z-index:2;
 			display:grid;
 			place-items:center;
@@ -1601,7 +1603,7 @@ class EnvironmentalCardStandardDialog extends HTMLElement {
 		}
 		</style><div class="backdrop"><div class="dialog" role="dialog" aria-modal="true"><button type="button" class="close" aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button><div class="card-host"></div></div></div>`;
 		const card = document.createElement(ENVIRONMENTAL_CARD_TAG);
-		card.setConfig({ ...config, layout: "standard", preserve_empty_header: true });
+		card.setConfig({ ...config, layout: "standard" });
 		card.hass = hass;
 		this.shadowRoot.querySelector(".card-host")?.appendChild(card);
 		const backdrop = this.shadowRoot.querySelector(".backdrop");
@@ -2053,9 +2055,7 @@ class EnvironmentalCard extends HTMLElement {
 		const periods = this._periods();
 		const summary = periods[0]?.summary;
 		const heroColor = summary?.color || "var(--primary-color)";
-		const reservePopupHeader = this._config.preserve_empty_header === true;
-		const header = reservePopupHeader ? `<header class="reserved-header" aria-hidden="true"></header>` : "";
-		this.shadowRoot.innerHTML = `<style>${this._styles()}</style><ha-card class="${this._config.show_background === false ? "no-background" : ""}"><div class="shell ${reservePopupHeader ? "has-header" : ""} ${this._config.show_background === false ? "no-background" : ""}" style="--hero-color:${envEscape(envSafeColor(heroColor))}">${header}${this._renderSummary(periods)}${this._renderSections(periods)}</div></ha-card>`;
+		this.shadowRoot.innerHTML = `<style>${this._styles()}</style><ha-card class="${this._config.show_background === false ? "no-background" : ""}"><div class="shell ${this._config.show_background === false ? "no-background" : ""}" style="--hero-color:${envEscape(envSafeColor(heroColor))}">${this._renderSummary(periods)}${this._renderSections(periods)}</div></ha-card>`;
 		this._bindEvents();
 	}
 
@@ -2152,19 +2152,6 @@ class EnvironmentalCard extends HTMLElement {
 			padding:0
 		}
 
-		header {
-			display:grid;
-			grid-template-columns:40px minmax(0,1fr);
-			gap:11px;
-			align-items:center
-		}
-
-		header.reserved-header {
-			box-sizing:border-box;
-			min-height:44px;
-			padding-right:48px
-		}
-
 		.message {
 			padding:24px;
 			text-align:center;
@@ -2176,10 +2163,6 @@ class EnvironmentalCard extends HTMLElement {
 			grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
 			gap:7px;
 			margin:0 0 12px
-		}
-
-		.shell.has-header .summary-row {
-			margin-top:11px
 		}
 
 		.summary-panel {
@@ -2968,7 +2951,6 @@ class EnvironmentalCardEditor extends HTMLElement {
 	_normalize(config) {
 		const normalized = { ...config, type: config.type || ENVIRONMENTAL_DEFAULT_CONFIG.type };
 		if (typeof normalized.tile_title === "string") normalized.tile_title = normalized.tile_title.trim();
-		delete normalized.preserve_empty_header;
 		for (const [key, value] of Object.entries(normalized)) {
 			if (key === "type") continue;
 			if (value === "" || value === ENVIRONMENTAL_DEFAULT_CONFIG[key]) delete normalized[key];
