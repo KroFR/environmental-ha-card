@@ -826,9 +826,13 @@ class VigieauAdapter extends EnvironmentalAdapter {
 	isTextLevel(entry) { return this.levelIdentity(entry) === "text"; }
 	isRestriction(entry) { return entry.entity_id?.startsWith("sensor.") && !this.isTextLevel(entry) && !this.isNumericLevel(entry) && ("currently_restricted" in (this.state(entry)?.attributes || {})); }
 
-	friendlyTitle(state) {
-		const name = String(state?.attributes?.friendly_name || state?.entity_id || "");
-		return name.replace(/^Vigieau .*? Restrictions?\s*-\s*/i, "").replace(/\s+à\s+[^,]+$/i, "").trim() || name;
+	friendlyTitle(state, entry) {
+		const name = String(state?.attributes?.friendly_name || entry?.original_name || state?.entity_id || "").trim();
+		const original = String(entry?.original_name || "").trim();
+		// Keep a user-defined name, but strip the integration prefix from default labels.
+		const defaultName = !original || name === original || name.includes(original);
+		if (!defaultName) return name;
+		return name.replace(/^.*?\bRestrictions?\s*-\s*/i, "").replace(/\s+à\s+[^,]+$/i, "").trim() || name;
 	}
 
 	usageGroups(state) {
@@ -906,7 +910,7 @@ class VigieauAdapter extends EnvironmentalAdapter {
 				color: this.scheduleColor(state)
 			} : null;
 			const details = {
-				title: this.friendlyTitle(state),
+				title: this.friendlyTitle(state, entry),
 				icon: state?.attributes?.icon || entry.original_icon || "mdi:water-alert",
 				color: this.restrictionColor(state),
 				groups: [
@@ -919,7 +923,7 @@ class VigieauAdapter extends EnvironmentalAdapter {
 			};
 			return {
 				id: entry.unique_id || entry.entity_id,
-				title: this.friendlyTitle(state),
+				title: this.friendlyTitle(state, entry),
 				icon: state?.attributes?.icon || entry.original_icon || "mdi:water-alert",
 				availability: envAvailability(state),
 				priority: this.restrictionPriority(state),
