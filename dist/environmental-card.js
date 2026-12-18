@@ -87,6 +87,7 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			display: "Affichage",
 			general: "Général",
 			layout: "Disposition",
+			tileTitle: "Titre de la tuile",
 			appearance: "Apparence",
 			colorScheme: "Palette de couleurs",
 			colorLow: "Très faible",
@@ -179,6 +180,7 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			display: "Display",
 			general: "General",
 			layout: "Layout",
+			tileTitle: "Tile title",
 			appearance: "Appearance",
 			colorScheme: "Color scheme",
 			colorLow: "Very low",
@@ -301,6 +303,12 @@ function envFormatDateTime(hass, language, date, includeSeconds = false) {
 
 function envSourceTitle(source, language = "fr") {
 	return envTranslate(`source.${source}`, language);
+}
+
+function envDefaultTileTitle(source, language) {
+	if (source === "pollen_radar") return "Pollen";
+	if (source === "water_restrictions") return "VigiEau";
+	return envSourceTitle(source, language);
 }
 
 function envIntegrationTitle(entry) {
@@ -2009,9 +2017,7 @@ class EnvironmentalCard extends HTMLElement {
 	}
 
 	_tileTitle() {
-		if (this._model?.source?.type === "pollen_radar") return "Pollen";
-		if (this._model?.source?.type === "water_restrictions") return "VigiEau";
-		return envSourceTitle(this._model?.source?.type, this._language());
+		return String(this._config?.tile_title || "").trim() || envDefaultTileTitle(this._model?.source?.type, this._language());
 	}
 
 	_openStandardDialog() {
@@ -2665,7 +2671,10 @@ class EnvironmentalCardEditor extends HTMLElement {
 		const sources = this._sources();
 		const capabilities = this._config.config_entry ? this._discovery?.capabilities(this._config.config_entry) || {} : {};
 		const sourceSection = entries.length ? `${this._selector("config_entry", this._t("editor.integration"), "integration")}${this._selector("source", this._t("editor.dataType"), "source")}` : `<p>${envEscape(this._t("editor.noCompatible"))}</p>`;
-		const general = `${this._selector("layout", this._t("editor.layout"), "layout")}${this._selector("language", this._t("editor.language"), "language")}`;
+		const tileTitle = this._config.layout === "tile"
+			? `<label class="field"><span>${envEscape(this._t("editor.tileTitle"))}</span><input type="text" data-config="tile_title" value="${envEscape(this._config.tile_title || "")}" placeholder="${envEscape(envDefaultTileTitle(this._config.source, this._language()))}"></label>`
+			: "";
+		const general = `${this._selector("layout", this._t("editor.layout"), "layout")}${tileTitle}${this._selector("language", this._t("editor.language"), "language")}`;
 		const customColors = this._config.color_scheme === "custom" ? `<div class="custom-colors">${[
 			["color_low", "colorLow"], ["color_mild", "colorMild"], ["color_moderate", "colorModerate"], ["color_high", "colorHigh"],
 			["color_very_high", "colorVeryHigh"], ["color_extreme", "colorExtreme"], ["color_unavailable", "colorUnavailable"]
@@ -2937,6 +2946,7 @@ class EnvironmentalCardEditor extends HTMLElement {
 	}
 
 	_applyChange(key, value) {
+		if (key === "tile_title") value = String(value).trim();
 		const config = { ...this._config, [key]: value };
 
 		if (key === "config_entry") {
@@ -2957,6 +2967,7 @@ class EnvironmentalCardEditor extends HTMLElement {
 
 	_normalize(config) {
 		const normalized = { ...config, type: config.type || ENVIRONMENTAL_DEFAULT_CONFIG.type };
+		if (typeof normalized.tile_title === "string") normalized.tile_title = normalized.tile_title.trim();
 		delete normalized.preserve_empty_header;
 		for (const [key, value] of Object.entries(normalized)) {
 			if (key === "type") continue;
