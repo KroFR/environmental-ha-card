@@ -88,6 +88,7 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			general: "Général",
 			layout: "Disposition",
 			tileTitle: "Titre de la tuile",
+			tileCustomization: "Personnalisation de la tuile",
 			tileResponsiveLayout: "Disposition adaptative de la tuile",
 			tileColoredTitle: "Colorer le titre selon l’alerte",
 			tileTitleFontSize: "Taille du titre de la tuile (px)",
@@ -185,6 +186,7 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			general: "General",
 			layout: "Layout",
 			tileTitle: "Tile title",
+			tileCustomization: "Tile customization",
 			tileResponsiveLayout: "Adaptive tile layout",
 			tileColoredTitle: "Color title based on alert level",
 			tileTitleFontSize: "Tile title font size (px)",
@@ -2701,12 +2703,15 @@ class EnvironmentalCardEditor extends HTMLElement {
 			["tile_title_font_size", "tileTitleFontSize", 14, 10, 24],
 			["tile_level_font_size", "tileLevelFontSize", 10, 8, 20]
 		].map(([key, label, fallback, min, max]) => `<label class="field"><span>${envEscape(this._t(`editor.${label}`))}</span><input type="number" min="${min}" max="${max}" step="1" data-config="${key}" value="${envEscape(this._config[key] ?? fallback)}"></label>`).join("") : "";
-		const general = `${this._selector("layout", this._t("editor.layout"), "layout")}${tileTitle}${this._selector("language", this._t("editor.language"), "language")}`;
+		const general = `${this._selector("layout", this._t("editor.layout"), "layout")}${this._selector("language", this._t("editor.language"), "language")}`;
 		const customColors = this._config.color_scheme === "custom" ? `<div class="custom-colors">${[
 			["color_low", "colorLow"], ["color_mild", "colorMild"], ["color_moderate", "colorModerate"], ["color_high", "colorHigh"],
 			["color_very_high", "colorVeryHigh"], ["color_extreme", "colorExtreme"], ["color_unavailable", "colorUnavailable"]
 		].map(([key, label]) => this._selector(key, this._t(`editor.${label}`), "color")).join("")}</div>` : "";
-		const appearance = `${this._selector("color_scheme", this._t("editor.colorScheme"), "color_scheme")}${customColors}<div class="appearance-grid">${this._switch("show_summary_subtitle", this._t("editor.showSummarySubtitle"))}${tileResponsiveLayout}${tileColoredTitle}${this._switch("show_background", this._t("editor.showBackground"))}${tileFontSizes}</div>`;
+		const appearance = `${this._selector("color_scheme", this._t("editor.colorScheme"), "color_scheme")}${customColors}<div class="appearance-grid">${this._switch("show_summary_subtitle", this._t("editor.showSummarySubtitle"))}${this._switch("show_background", this._t("editor.showBackground"))}</div>`;
+		const tileCustomization = this._config.layout === "tile"
+			? `${tileTitle}<div class="appearance-grid">${tileResponsiveLayout}${tileColoredTitle}${tileFontSizes}</div>`
+			: "";
 		let restrictions = "";
 		if (capabilities.current && (capabilities.schedules || capabilities.inactiveItems)) restrictions += this._switch("show_summary", this._t("editor.showSummary"));
 		if (capabilities.inactiveItems) restrictions += this._switch("show_inactive", this._t("editor.showInactive"));
@@ -2714,7 +2719,7 @@ class EnvironmentalCardEditor extends HTMLElement {
 		let data = "";
 		if (capabilities.forecast1d) data += this._switch("show_forecast", this._t("editor.showForecast"));
 		if (capabilities.measurements) data += this._switch("show_measurements", this._t("editor.showMeasurements"));
-		const display = `${this._displayGroup(this._t("editor.general"), "mdi:tune-variant", general)}${this._displayGroup(this._t("editor.appearance"), "mdi:palette-outline", appearance)}${restrictions ? this._displayGroup(this._t("editor.restrictions"), "mdi:water-alert", restrictions) : ""}${data ? this._displayGroup(this._t("editor.data"), "mdi:chart-box-outline", data) : ""}`;
+		const display = `${this._displayGroup(this._t("editor.general"), "mdi:tune-variant", general)}${this._displayGroup(this._t("editor.appearance"), "mdi:palette-outline", appearance)}${tileCustomization ? this._displayGroup(this._t("editor.tileCustomization"), "mdi:view-dashboard-outline", tileCustomization) : ""}${restrictions ? this._displayGroup(this._t("editor.restrictions"), "mdi:water-alert", restrictions) : ""}${data ? this._displayGroup(this._t("editor.data"), "mdi:chart-box-outline", data) : ""}`;
 		const selected = entries.find(entry => entry.entry_id === this._config.config_entry);
 		const entityCount = this._config.config_entry ? this._discovery?.entitiesForConfigEntry(this._config.config_entry)?.length || 0 : 0;
 		const capabilityRows = [
