@@ -88,6 +88,7 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			general: "Général",
 			layout: "Disposition",
 			tileTitle: "Titre de la tuile",
+			tileResponsiveLayout: "Disposition adaptative de la tuile",
 			appearance: "Apparence",
 			colorScheme: "Palette de couleurs",
 			colorLow: "Très faible",
@@ -181,6 +182,7 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			general: "General",
 			layout: "Layout",
 			tileTitle: "Tile title",
+			tileResponsiveLayout: "Adaptive tile layout",
 			appearance: "Appearance",
 			colorScheme: "Color scheme",
 			colorLow: "Very low",
@@ -333,6 +335,7 @@ function envIntegrationTitle(entry) {
 const ENVIRONMENTAL_DEFAULT_CONFIG = {
 	type: "custom:environmental-card",
 	layout: "standard",
+	tile_responsive_layout: false,
 	config_entry: "",
 	source: "",
 	language: "auto",
@@ -2039,7 +2042,7 @@ class EnvironmentalCard extends HTMLElement {
 		const tileStatus = this._model.source.type === "water_restrictions" && Number.isFinite(summary.value)
 			? `${this._t("labels.level")} ${summary.value}`
 			: summary.label;
-		return `<ha-card class="tile-card" style="--tile-color:${envEscape(envSafeColor(color))}"><button type="button" class="tile-button" aria-label="${envEscape(this._tileTitle())}: ${envEscape(tileStatus)}"><span class="tile-icon"><ha-icon icon="${envEscape(envSafeIcon(tileIcon))}"></ha-icon></span><span class="tile-copy"><strong>${envEscape(this._tileTitle())}</strong><small>${envEscape(tileStatus)}</small></span></button></ha-card>`;
+		return `<ha-card class="tile-card${this._config.tile_responsive_layout === true ? " tile-responsive" : ""}" style="--tile-color:${envEscape(envSafeColor(color))}"><button type="button" class="tile-button" aria-label="${envEscape(this._tileTitle())}: ${envEscape(tileStatus)}"><span class="tile-icon"><ha-icon icon="${envEscape(envSafeIcon(tileIcon))}"></ha-icon></span><span class="tile-copy"><strong>${envEscape(this._tileTitle())}</strong><small>${envEscape(tileStatus)}</small></span></button></ha-card>`;
 	}
 
 	_render() {
@@ -2072,7 +2075,8 @@ class EnvironmentalCard extends HTMLElement {
 
 		.tile-card {
 			overflow:hidden;
-			min-height:54px
+			min-height:54px;
+			container-type:inline-size
 		}
 
 		.tile-button {
@@ -2136,6 +2140,21 @@ class EnvironmentalCard extends HTMLElement {
 			margin-top:2px;
 			color:var(--tile-color);
 			font-size:10px
+		}
+		@container (min-width:240px) {
+			.tile-responsive .tile-button {
+				grid-template-columns:38px minmax(0,1fr) auto
+			}
+			.tile-responsive .tile-copy {
+				display:contents
+			}
+			.tile-responsive .tile-copy strong {
+				min-width:0
+			}
+			.tile-responsive .tile-copy small {
+				margin-top:0;
+				text-align:right
+			}
 		}
 
 		.shell {
@@ -2657,12 +2676,13 @@ class EnvironmentalCardEditor extends HTMLElement {
 		const tileTitle = this._config.layout === "tile"
 			? `<label class="field"><span>${envEscape(this._t("editor.tileTitle"))}</span><input type="text" data-config="tile_title" value="${envEscape(this._config.tile_title || "")}" placeholder="${envEscape(envDefaultTileTitle(this._config.source, this._language()))}"></label>`
 			: "";
+		const tileResponsiveLayout = this._config.layout === "tile" ? this._switch("tile_responsive_layout", this._t("editor.tileResponsiveLayout")) : "";
 		const general = `${this._selector("layout", this._t("editor.layout"), "layout")}${tileTitle}${this._selector("language", this._t("editor.language"), "language")}`;
 		const customColors = this._config.color_scheme === "custom" ? `<div class="custom-colors">${[
 			["color_low", "colorLow"], ["color_mild", "colorMild"], ["color_moderate", "colorModerate"], ["color_high", "colorHigh"],
 			["color_very_high", "colorVeryHigh"], ["color_extreme", "colorExtreme"], ["color_unavailable", "colorUnavailable"]
 		].map(([key, label]) => this._selector(key, this._t(`editor.${label}`), "color")).join("")}</div>` : "";
-		const appearance = `${this._selector("color_scheme", this._t("editor.colorScheme"), "color_scheme")}${customColors}<div class="appearance-grid">${this._switch("show_summary_subtitle", this._t("editor.showSummarySubtitle"))}${this._switch("show_background", this._t("editor.showBackground"))}</div>`;
+		const appearance = `${this._selector("color_scheme", this._t("editor.colorScheme"), "color_scheme")}${customColors}<div class="appearance-grid">${this._switch("show_summary_subtitle", this._t("editor.showSummarySubtitle"))}${tileResponsiveLayout}${this._switch("show_background", this._t("editor.showBackground"))}</div>`;
 		let restrictions = "";
 		if (capabilities.current && (capabilities.schedules || capabilities.inactiveItems)) restrictions += this._switch("show_summary", this._t("editor.showSummary"));
 		if (capabilities.inactiveItems) restrictions += this._switch("show_inactive", this._t("editor.showInactive"));
