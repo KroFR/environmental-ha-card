@@ -12,7 +12,7 @@
 // CARD METADATA AND CUSTOM ELEMENT TAGS
 // ============================================================================
 
-const ENVIRONMENTAL_CARD_VERSION = "2026.12.6";
+const ENVIRONMENTAL_CARD_VERSION = "2026.12.7";
 const ENVIRONMENTAL_CARD_TAG = "environmental-card";
 const ENVIRONMENTAL_CARD_EDITOR_TAG = "environmental-card-editor";
 const ENVIRONMENTAL_CARD_DIALOG_TAG = "environmental-card-details-dialog";
