@@ -93,6 +93,11 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			tileColoredTitle: "Colorer le titre selon l’alerte",
 			tileTitleFontSize: "Taille du titre de la tuile (px)",
 			tileLevelFontSize: "Taille du niveau d’alerte (px)",
+			tileTitleBold: "Titre en gras",
+			tileLevelBold: "Niveau en gras",
+			tileTitleAppearance: "Apparence du titre",
+			tileLevelAppearance: "Apparence du niveau",
+			tileColors: "Couleurs",
 			appearance: "Apparence",
 			colorScheme: "Palette de couleurs",
 			colorLow: "Très faible",
@@ -191,6 +196,11 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			tileColoredTitle: "Color title based on alert level",
 			tileTitleFontSize: "Tile title font size (px)",
 			tileLevelFontSize: "Tile alert level font size (px)",
+			tileTitleBold: "Bold title",
+			tileLevelBold: "Bold alert level",
+			tileTitleAppearance: "Title appearance",
+			tileLevelAppearance: "Alert level appearance",
+			tileColors: "Colors",
 			appearance: "Appearance",
 			colorScheme: "Color scheme",
 			colorLow: "Very low",
@@ -347,6 +357,8 @@ const ENVIRONMENTAL_DEFAULT_CONFIG = {
 	tile_colored_title: false,
 	tile_title_font_size: 14,
 	tile_level_font_size: 10,
+	tile_title_bold: true,
+	tile_level_bold: false,
 	config_entry: "",
 	source: "",
 	language: "auto",
@@ -2058,7 +2070,7 @@ class EnvironmentalCard extends HTMLElement {
 		const tileStatus = this._model.source.type === "water_restrictions" && Number.isFinite(summary.value)
 			? `${this._t("labels.level")} ${summary.value}`
 			: summary.label;
-		return `<ha-card class="tile-card${this._config.tile_responsive_layout === true ? " tile-responsive" : ""}${this._config.tile_colored_title === true ? " colored-title" : ""}" style="--tile-color:${envEscape(envSafeColor(color))};--tile-title-font-size:${this._tileFontSize("tile_title_font_size", 14, 10, 24)}px;--tile-level-font-size:${this._tileFontSize("tile_level_font_size", 10, 8, 20)}px"><button type="button" class="tile-button" aria-label="${envEscape(this._tileTitle())}: ${envEscape(tileStatus)}"><span class="tile-icon"><ha-icon icon="${envEscape(envSafeIcon(tileIcon))}"></ha-icon></span><span class="tile-copy"><strong>${envEscape(this._tileTitle())}</strong><small>${envEscape(tileStatus)}</small></span></button></ha-card>`;
+		return `<ha-card class="tile-card${this._config.tile_responsive_layout === true ? " tile-responsive" : ""}${this._config.tile_colored_title === true ? " colored-title" : ""}" style="--tile-color:${envEscape(envSafeColor(color))};--tile-title-font-size:${this._tileFontSize("tile_title_font_size", 14, 10, 24)}px;--tile-level-font-size:${this._tileFontSize("tile_level_font_size", 10, 8, 20)}px;--tile-title-weight:${this._config.tile_title_bold === false ? 400 : 700};--tile-level-weight:${this._config.tile_level_bold === true ? 700 : 400}"><button type="button" class="tile-button" aria-label="${envEscape(this._tileTitle())}: ${envEscape(tileStatus)}"><span class="tile-icon"><ha-icon icon="${envEscape(envSafeIcon(tileIcon))}"></ha-icon></span><span class="tile-copy"><strong>${envEscape(this._tileTitle())}</strong><small>${envEscape(tileStatus)}</small></span></button></ha-card>`;
 	}
 
 	_render() {
@@ -2149,9 +2161,8 @@ class EnvironmentalCard extends HTMLElement {
 
 		.tile-copy strong {
 			font-size:var(--tile-title-font-size,14px);
-			font-weight:700
+			font-weight:var(--tile-title-weight,700)
 		}
-
 		.tile-card.colored-title .tile-copy strong {
 			color:var(--tile-color)
 		}
@@ -2159,7 +2170,8 @@ class EnvironmentalCard extends HTMLElement {
 		.tile-copy small {
 			margin-top:2px;
 			color:var(--tile-color);
-			font-size:var(--tile-level-font-size,10px)
+			font-size:var(--tile-level-font-size,10px);
+			font-weight:var(--tile-level-weight,400)
 		}
 
 		@container (min-width:240px) {
@@ -2699,10 +2711,7 @@ class EnvironmentalCardEditor extends HTMLElement {
 			: "";
 		const tileResponsiveLayout = this._config.layout === "tile" ? this._switch("tile_responsive_layout", this._t("editor.tileResponsiveLayout")) : "";
 		const tileColoredTitle = this._config.layout === "tile" ? this._switch("tile_colored_title", this._t("editor.tileColoredTitle")) : "";
-		const tileFontSizes = this._config.layout === "tile" ? [
-			["tile_title_font_size", "tileTitleFontSize", 14, 10, 24],
-			["tile_level_font_size", "tileLevelFontSize", 10, 8, 20]
-		].map(([key, label, fallback, min, max]) => `<label class="field"><span>${envEscape(this._t(`editor.${label}`))}</span><input type="number" min="${min}" max="${max}" step="1" data-config="${key}" value="${envEscape(this._config[key] ?? fallback)}"></label>`).join("") : "";
+		const tileFontField = (key, label, fallback, min, max) => `<label class="field"><span>${envEscape(this._t(`editor.${label}`))}</span><input type="number" min="${min}" max="${max}" step="1" data-config="${key}" value="${envEscape(this._config[key] ?? fallback)}"></label>`;
 		const general = `${this._selector("layout", this._t("editor.layout"), "layout")}${this._selector("language", this._t("editor.language"), "language")}`;
 		const customColors = this._config.color_scheme === "custom" ? `<div class="custom-colors">${[
 			["color_low", "colorLow"], ["color_mild", "colorMild"], ["color_moderate", "colorModerate"], ["color_high", "colorHigh"],
@@ -2710,7 +2719,7 @@ class EnvironmentalCardEditor extends HTMLElement {
 		].map(([key, label]) => this._selector(key, this._t(`editor.${label}`), "color")).join("")}</div>` : "";
 		const appearance = `${this._selector("color_scheme", this._t("editor.colorScheme"), "color_scheme")}${customColors}<div class="appearance-grid">${this._switch("show_summary_subtitle", this._t("editor.showSummarySubtitle"))}${this._switch("show_background", this._t("editor.showBackground"))}</div>`;
 		const tileCustomization = this._config.layout === "tile"
-			? `${tileTitle}<div class="appearance-grid">${tileResponsiveLayout}${tileColoredTitle}${tileFontSizes}</div>`
+			? `${tileTitle}<div class="appearance-grid">${tileResponsiveLayout}${tileColoredTitle}${tileFontField("tile_title_font_size", "tileTitleFontSize", 14, 10, 24)}${tileFontField("tile_level_font_size", "tileLevelFontSize", 10, 8, 20)}${this._switch("tile_title_bold", this._t("editor.tileTitleBold"))}${this._switch("tile_level_bold", this._t("editor.tileLevelBold"))}</div>`
 			: "";
 		let restrictions = "";
 		if (capabilities.current && (capabilities.schedules || capabilities.inactiveItems)) restrictions += this._switch("show_summary", this._t("editor.showSummary"));
