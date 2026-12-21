@@ -90,6 +90,8 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			tileTitle: "Titre de la tuile",
 			tileResponsiveLayout: "Disposition adaptative de la tuile",
 			tileColoredTitle: "Colorer le titre selon l’alerte",
+			tileTitleFontSize: "Taille du titre de la tuile (px)",
+			tileLevelFontSize: "Taille du niveau d’alerte (px)",
 			appearance: "Apparence",
 			colorScheme: "Palette de couleurs",
 			colorLow: "Très faible",
@@ -185,6 +187,8 @@ const ENVIRONMENTAL_TRANSLATIONS = {
 			tileTitle: "Tile title",
 			tileResponsiveLayout: "Adaptive tile layout",
 			tileColoredTitle: "Color title based on alert level",
+			tileTitleFontSize: "Tile title font size (px)",
+			tileLevelFontSize: "Tile alert level font size (px)",
 			appearance: "Appearance",
 			colorScheme: "Color scheme",
 			colorLow: "Very low",
@@ -339,6 +343,8 @@ const ENVIRONMENTAL_DEFAULT_CONFIG = {
 	layout: "standard",
 	tile_responsive_layout: false,
 	tile_colored_title: false,
+	tile_title_font_size: 14,
+	tile_level_font_size: 10,
 	config_entry: "",
 	source: "",
 	language: "auto",
@@ -2037,6 +2043,11 @@ class EnvironmentalCard extends HTMLElement {
 		dialog.showDialog({ config: this._config, hass: this._hass });
 	}
 
+	_tileFontSize(key, fallback, min, max) {
+		const value = Number(this._config?.[key]);
+		return Number.isInteger(value) && value >= min && value <= max ? value : fallback;
+	}
+
 	_renderTile() {
 		const summary = this._model?.periods?.current?.summary;
 		if (!summary) return "";
@@ -2045,7 +2056,7 @@ class EnvironmentalCard extends HTMLElement {
 		const tileStatus = this._model.source.type === "water_restrictions" && Number.isFinite(summary.value)
 			? `${this._t("labels.level")} ${summary.value}`
 			: summary.label;
-		return `<ha-card class="tile-card${this._config.tile_responsive_layout === true ? " tile-responsive" : ""}${this._config.tile_colored_title === true ? " colored-title" : ""}" style="--tile-color:${envEscape(envSafeColor(color))}"><button type="button" class="tile-button" aria-label="${envEscape(this._tileTitle())}: ${envEscape(tileStatus)}"><span class="tile-icon"><ha-icon icon="${envEscape(envSafeIcon(tileIcon))}"></ha-icon></span><span class="tile-copy"><strong>${envEscape(this._tileTitle())}</strong><small>${envEscape(tileStatus)}</small></span></button></ha-card>`;
+		return `<ha-card class="tile-card${this._config.tile_responsive_layout === true ? " tile-responsive" : ""}${this._config.tile_colored_title === true ? " colored-title" : ""}" style="--tile-color:${envEscape(envSafeColor(color))};--tile-title-font-size:${this._tileFontSize("tile_title_font_size", 14, 10, 24)}px;--tile-level-font-size:${this._tileFontSize("tile_level_font_size", 10, 8, 20)}px"><button type="button" class="tile-button" aria-label="${envEscape(this._tileTitle())}: ${envEscape(tileStatus)}"><span class="tile-icon"><ha-icon icon="${envEscape(envSafeIcon(tileIcon))}"></ha-icon></span><span class="tile-copy"><strong>${envEscape(this._tileTitle())}</strong><small>${envEscape(tileStatus)}</small></span></button></ha-card>`;
 	}
 
 	_render() {
@@ -2135,7 +2146,7 @@ class EnvironmentalCard extends HTMLElement {
 		}
 
 		.tile-copy strong {
-			font-size:14px;
+			font-size:var(--tile-title-font-size,14px);
 			font-weight:700
 		}
 
@@ -2146,8 +2157,9 @@ class EnvironmentalCard extends HTMLElement {
 		.tile-copy small {
 			margin-top:2px;
 			color:var(--tile-color);
-			font-size:10px
+			font-size:var(--tile-level-font-size,10px)
 		}
+
 		@container (min-width:240px) {
 			.tile-responsive .tile-button {
 				grid-template-columns:38px minmax(0,1fr) auto
@@ -2685,12 +2697,16 @@ class EnvironmentalCardEditor extends HTMLElement {
 			: "";
 		const tileResponsiveLayout = this._config.layout === "tile" ? this._switch("tile_responsive_layout", this._t("editor.tileResponsiveLayout")) : "";
 		const tileColoredTitle = this._config.layout === "tile" ? this._switch("tile_colored_title", this._t("editor.tileColoredTitle")) : "";
+		const tileFontSizes = this._config.layout === "tile" ? [
+			["tile_title_font_size", "tileTitleFontSize", 14, 10, 24],
+			["tile_level_font_size", "tileLevelFontSize", 10, 8, 20]
+		].map(([key, label, fallback, min, max]) => `<label class="field"><span>${envEscape(this._t(`editor.${label}`))}</span><input type="number" min="${min}" max="${max}" step="1" data-config="${key}" value="${envEscape(this._config[key] ?? fallback)}"></label>`).join("") : "";
 		const general = `${this._selector("layout", this._t("editor.layout"), "layout")}${tileTitle}${this._selector("language", this._t("editor.language"), "language")}`;
 		const customColors = this._config.color_scheme === "custom" ? `<div class="custom-colors">${[
 			["color_low", "colorLow"], ["color_mild", "colorMild"], ["color_moderate", "colorModerate"], ["color_high", "colorHigh"],
 			["color_very_high", "colorVeryHigh"], ["color_extreme", "colorExtreme"], ["color_unavailable", "colorUnavailable"]
 		].map(([key, label]) => this._selector(key, this._t(`editor.${label}`), "color")).join("")}</div>` : "";
-		const appearance = `${this._selector("color_scheme", this._t("editor.colorScheme"), "color_scheme")}${customColors}<div class="appearance-grid">${this._switch("show_summary_subtitle", this._t("editor.showSummarySubtitle"))}${tileResponsiveLayout}${tileColoredTitle}${this._switch("show_background", this._t("editor.showBackground"))}</div>`;
+		const appearance = `${this._selector("color_scheme", this._t("editor.colorScheme"), "color_scheme")}${customColors}<div class="appearance-grid">${this._switch("show_summary_subtitle", this._t("editor.showSummarySubtitle"))}${tileResponsiveLayout}${tileColoredTitle}${this._switch("show_background", this._t("editor.showBackground"))}${tileFontSizes}</div>`;
 		let restrictions = "";
 		if (capabilities.current && (capabilities.schedules || capabilities.inactiveItems)) restrictions += this._switch("show_summary", this._t("editor.showSummary"));
 		if (capabilities.inactiveItems) restrictions += this._switch("show_inactive", this._t("editor.showInactive"));
@@ -2958,6 +2974,13 @@ class EnvironmentalCardEditor extends HTMLElement {
 
 	_applyChange(key, value) {
 		if (key === "tile_title") value = String(value).trim();
+		if (key === "tile_title_font_size" || key === "tile_level_font_size") {
+			const fallback = ENVIRONMENTAL_DEFAULT_CONFIG[key];
+			const min = key === "tile_title_font_size" ? 10 : 8;
+			const max = key === "tile_title_font_size" ? 24 : 20;
+			const number = Number(value);
+			value = String(value).trim() === "" || !Number.isFinite(number) ? fallback : Math.max(min, Math.min(max, Math.round(number)));
+		}
 		const config = { ...this._config, [key]: value };
 
 		if (key === "config_entry") {
@@ -2972,13 +2995,18 @@ class EnvironmentalCardEditor extends HTMLElement {
 		const defaultValue = ENVIRONMENTAL_DEFAULT_CONFIG[key];
 		if (value === "" || value === defaultValue) delete config[key];
 
-		const requiresRender = ["config_entry", "source", "language", "show_summary", "show_summary_subtitle", "show_background", "show_inactive", "show_schedule", "show_forecast", "layout", "color_scheme", "color_low", "color_mild", "color_moderate", "color_high", "color_very_high", "color_extreme", "color_unavailable"].includes(key);
+		const requiresRender = ["config_entry", "source", "language", "show_summary", "show_summary_subtitle", "show_background", "show_inactive", "show_schedule", "show_forecast", "layout", "color_scheme", "color_low", "color_mild", "color_moderate", "color_high", "color_very_high", "color_extreme", "color_unavailable", "tile_title_font_size", "tile_level_font_size"].includes(key);
 		this._emit(config, requiresRender);
 	}
 
 	_normalize(config) {
 		const normalized = { ...config, type: config.type || ENVIRONMENTAL_DEFAULT_CONFIG.type };
 		if (typeof normalized.tile_title === "string") normalized.tile_title = normalized.tile_title.trim();
+		for (const [key, min, max] of [["tile_title_font_size", 10, 24], ["tile_level_font_size", 8, 20]]) {
+			if (!(key in normalized)) continue;
+			const number = Number(normalized[key]);
+			normalized[key] = normalized[key] === "" || !Number.isFinite(number) ? ENVIRONMENTAL_DEFAULT_CONFIG[key] : Math.max(min, Math.min(max, Math.round(number)));
+		}
 		for (const [key, value] of Object.entries(normalized)) {
 			if (key === "type") continue;
 			if (value === "" || value === ENVIRONMENTAL_DEFAULT_CONFIG[key]) delete normalized[key];
