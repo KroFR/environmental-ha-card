@@ -14,7 +14,7 @@ Environmental Card automatically discovers compatible Home Assistant integration
 
 - Automatic integration and entity discovery through Home Assistant registries
 - Visual configuration editor
-- Standard and compact Tile layouts
+- Standard and compact Tile layouts, with optional Tile title, adaptive positioning, colors, and typography controls
 - Current and D+1 forecast data when provided by the integration
 - Global alert panel with localized title, level indicator, optional integration/location subtitle, and progress bar
 - Unified, native, and custom color schemes
@@ -110,6 +110,20 @@ The visual editor is the recommended way to configure the card. Compatible integ
 | `show_schedule` | `true` | Show restriction schedules when available |
 
 The editor only displays capability-specific options when the selected integration supports them.
+
+### Tile customization (Tile layout only)
+
+The **Display → Tile customization** group is shown only when `layout: tile` is selected. Leaving the title empty uses the automatic source title; clearing a custom title removes `tile_title` from the saved configuration. Default values are omitted from YAML by the visual editor.
+
+| Option | Default | Description |
+|---|---|---|
+| `tile_title` | Automatic | Custom compact Tile title. Empty uses the source title (for example, `VigiEau`). |
+| `tile_responsive_layout` | `false` | When enabled, place the alert level to the right at Tile widths of 240px or more. Otherwise retain the stacked layout. |
+| `tile_colored_title` | `false` | Use the alert level color for the Tile title, respecting the selected color scheme. |
+| `tile_title_font_size` | `14` | Title font size in pixels, from 10 to 24. |
+| `tile_level_font_size` | `10` | Alert level font size in pixels, from 8 to 20. |
+| `tile_title_bold` | `true` | Display the Tile title in bold. |
+| `tile_level_bold` | `false` | Display the alert level in bold. |
 
 ## Color schemes
 
